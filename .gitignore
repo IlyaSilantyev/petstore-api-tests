@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+allure-results/
+allure-report/
+reports/
+.env
+.env.*
+jenkins/secrets/
+.claude/settings.local.json
+.DS_Store
