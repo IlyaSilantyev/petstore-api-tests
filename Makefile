@@ -21,7 +21,6 @@ unit:
 	uv run pytest tests/unit -m unit -q
 
 up:
-	@test -f docker-compose.yml || { echo "docker-compose.yml arrives in M1.1"; exit 1; }
 	docker compose up -d petstore && ./scripts/wait-for-health.sh
 
 down:

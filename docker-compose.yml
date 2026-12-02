@@ -1,0 +1,45 @@
+# System under test (Petstore) plus an optional containerised test runner.
+# `make up` starts only `petstore`; the `tests` service is opt-in via the "tests" profile:
+#   docker compose --profile tests run --rm tests make smoke
+name: petstore-api-tests
+
+services:
+  petstore:
+    image: swaggerapi/petstore:latest
+    # The image is published for linux/amd64 only (runs under Rosetta on Apple silicon).
+    platform: linux/amd64
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/api/store/inventory"]
+      interval: 3s
+      timeout: 3s
+      retries: 3
+      # First start under emulation takes 60-90 s; failures during this window do not count.
+      start_period: 120s
+      start_interval: 2s
+
+  tests:
+    profiles: ["tests"]
+    build:
+      context: docker
+      dockerfile: tests.Dockerfile
+    image: petstore-api-tests/runner:local
+    pull_policy: build
+    working_dir: /workspace
+    depends_on:
+      petstore:
+        condition: service_healthy
+    environment:
+      ENV: local
+      # Inside the compose network the SUT is reached by service name, not localhost.
+      PETSTORE_BASE_URL: http://petstore:8080/api
+      UV_PROJECT_ENVIRONMENT: /opt/venv
+    volumes:
+      - .:/workspace
+      # Report folders land in the host workspace through the bind mount above.
+      - uv-cache:/root/.cache/uv
+    command: ["sh", "-c", "uv sync --frozen && make smoke"]
+
+volumes:
+  uv-cache:
