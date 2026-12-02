@@ -1,0 +1,7 @@
+$ curl -s -i 'https://petstore.swagger.io/v2/pet/abc' '-H' 'Accept: application/json'
+HTTP/2 404 
+content-type: application/json
+
+{"code":404,"type":"unknown","message":"java.lang.NumberFormatException: For input string: \"abc\""}
+
+

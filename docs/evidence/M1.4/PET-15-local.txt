@@ -1,0 +1,8 @@
+$ curl -s -i 'http://localhost:8080/api/pet/2433667368462724363' '-H' 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":1,"type":"error","message":"Pet not found"}
+
+

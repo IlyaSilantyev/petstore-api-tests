@@ -1,0 +1,24 @@
+$ curl -s -i 'http://localhost:8080/api/pet/findByTags?tags=qa_m14_tag_762d47ee' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+[{"id":2066342685348729223,"name":"qa_m14_form2","photoUrls":["u"],"tags":[{"id":1,"name":"qa_m14_tag_762d47ee"}],"status":"bogus"}]
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/findByTags' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+[]
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/findByTags?tags=' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+[]
+
+

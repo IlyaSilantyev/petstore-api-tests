@@ -1,0 +1,48 @@
+$ curl -s -i '-X' 'PUT' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":"abc","name":"qa_m14","photoUrls":["u"]}'
+HTTP/1.1 500 Server Error
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":500,"type":"unknown","message":"something bad happened"}
+
+
+$ curl -s -i '-X' 'PUT' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":99999999999999999999,"name":"qa_m14","photoUrls":["u"]}'
+HTTP/1.1 500 Server Error
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":500,"type":"unknown","message":"something bad happened"}
+
+
+$ curl -s -i '-X' 'PUT' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":2066342685348729223,"status":"sold"}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":2066342685348729223,"photoUrls":[],"tags":[],"status":"sold"}
+
+
+$ curl -s -i '-X' 'PUT' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":1,'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":400,"type":"unknown","message":"bad input"}
+
+
+$ curl -s -i '-X' 'PUT' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"name":"qa_m14_noid","photoUrls":["u"]}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":2066342685348729224,"name":"qa_m14_noid","photoUrls":["u"],"tags":[]}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/pet/2066342685348729224'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"2066342685348729224"}
+
+

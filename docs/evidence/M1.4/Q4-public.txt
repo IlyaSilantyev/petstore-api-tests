@@ -1,0 +1,7 @@
+$ curl -s -i 'https://petstore.swagger.io/v2/pet/findByStatus?status=qa_m14_bogus' '-H' 'Accept: application/json'
+HTTP/2 200 
+content-type: application/json
+
+[]
+
+

@@ -1,0 +1,37 @@
+$ curl -s -i 'http://localhost:8080/api/user/%20' '-H' 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":1,"type":"error","message":"User not found"}
+
+
+$ curl -s -i 'http://localhost:8080/api/user/qa_m14_%C3%BC%20x%2F' '-H' 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":1,"type":"error","message":"User not found"}
+
+
+$ curl -s -i '-X' 'PUT' 'http://localhost:8080/api/user/qa_m14_044d330a' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"username":'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":400,"type":"unknown","message":"bad input"}
+
+
+$ curl -s -i '-X' 'PUT' 'http://localhost:8080/api/user/qa_m14_044d330a' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":"abc"}'
+HTTP/1.1 500 Server Error
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":500,"type":"unknown","message":"something bad happened"}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/user/%20'
+HTTP/1.1 404 Not Found
+
+
+

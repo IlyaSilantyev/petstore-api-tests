@@ -1,0 +1,14 @@
+$ curl -s -i 'https://petstore.swagger.io/v2/pet/2987098700564934932' '-H' 'Accept: application/json'
+HTTP/2 404 
+content-type: application/json
+
+{"code":1,"type":"error","message":"Pet not found"}
+
+
+$ curl -s -i 'https://petstore.swagger.io/v2/store/inventory' '-H' 'Accept: application/json'
+HTTP/2 200 
+content-type: application/json
+
+{"totvs":6,"sold":117,"string":592,"d":1,"available, sold":1,"pending":16,"available":189,"availabl":1,"peric":64}
+
+

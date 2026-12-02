@@ -1,0 +1,32 @@
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":359828283536029029,"status":"available"}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":359828283536029029,"photoUrls":[],"tags":[],"status":"available"}
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/359828283536029029' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":359828283536029029,"photoUrls":[],"tags":[],"status":"available"}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/pet/359828283536029029'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"359828283536029029"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet' '-H' 'Content-Type: text/plain' '-H' 'Accept: application/json' '-d' 'hello'
+HTTP/1.1 415 Unsupported Media Type
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":415,"type":"unknown"}
+
+

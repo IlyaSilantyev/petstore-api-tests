@@ -1,0 +1,9 @@
+$ curl -s -i 'https://petstore.swagger.io/v2/user/login?username=qa_m14_588bd5c5&password=wrong' '-H' 'Accept: application/json'
+HTTP/2 200 
+content-type: application/json
+x-expires-after: Wed Dec 02 17:04:32 UTC 2026
+x-rate-limit: 5000
+
+{"code":200,"type":"unknown","message":"logged in user session:1796227472259"}
+
+

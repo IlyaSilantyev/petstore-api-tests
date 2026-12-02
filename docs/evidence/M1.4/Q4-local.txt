@@ -1,0 +1,32 @@
+$ curl -s -i 'http://localhost:8080/api/pet/findByStatus?status=bogus' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+[{"id":1,"name":"qa_m14","photoUrls":["u"],"tags":[],"status":"bogus"}]
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/findByStatus?status=' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+[]
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/findByStatus' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+[]
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/findByStatus?status=sold&status=pending' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+[{"id":5,"category":{"id":1,"name":"Dogs"},"name":"Dog 2","photoUrls":["url1","url2"],"tags":[{"id":1,"name":"tag2"},{"id":2,"name":"tag3"}],"status":"sold"}]
+
+
