@@ -7,9 +7,9 @@ Plan, scenario catalogue and roadmap: https://claude.ai/artifact/WL8G4CYMbQXRhaH
 ## Stack
 Python 3.12+, uv, pytest, pytest-xdist, httpx, pydantic v2, openapi-core, Schemathesis, allure-pytest,
 ruff, mypy --strict. The system under test runs as a local `swaggerapi/petstore` container (Docker Compose).
-CI runs in Jenkins (`Jenkinsfile`).
+CI runs in GitHub Actions (`.github/workflows/`); Allure reports publish to GitHub Pages.
 
-## Commands (people, agents and Jenkins all use these)
+## Commands (people, agents and CI all use these)
 - `make install`: `uv sync` with dev dependencies, plus the pre-commit hooks
 - `make verify`: ruff check, ruff format --check, mypy, unit tests (fast; no SUT needed)
 - `make up` / `make down`: start or stop the local Petstore container
@@ -34,7 +34,7 @@ CI runs in Jenkins (`Jenkinsfile`).
 6. Validate every response body against the spec schema.
 7. A spec deviation is marked `known_issue` with a ticket link and is listed in `docs/known-deviations.md`.
    Never silently assert the buggy behaviour.
-8. Never read or commit secrets (`.env*`, `jenkins/secrets/`). Jenkins credentials are referenced by ID only.
+8. Never read or commit secrets (`.env*`). CI secrets live in GitHub Actions secrets and are referenced by name only.
 9. Never push to `main` or force-push. Work on `feat/<step-id>-<slug>` branches and merge through PRs.
 
 ## How work is done
