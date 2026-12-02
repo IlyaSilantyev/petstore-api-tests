@@ -1,0 +1,142 @@
+# Traceability matrix (M1.3)
+
+Spec: `openapi/swagger.json` (1.0.9, pinned in M1.2). Catalogue: `docs/test-plan-catalogue.md` section 6 (52 IDs).
+
+## Totals
+
+| Measure | Value |
+| --- | --- |
+| Operations covered (at least one scenario) | **20/20** |
+| Documented responses mapped to a scenario | **29/36** (N = 36, recounted for 1.0.9 in `docs/spec-diff.md`) |
+| Gaps (documented response, no scenario) | **7** (proposals `NEW-PET-1..4`, `NEW-USR-1..3`) |
+| Undocumented responses the catalogue expects | **12** |
+| Catalogue IDs that map to nothing documented | **7** (PET-01, PET-03, PET-18, PET-21, PET-23, NFR-01, NFR-02) |
+
+Note: POST /pet/{petId} is covered by PET-17 and PET-18, but its only documented response (405) is a GAP, so
+19 of the 20 operations have at least one documented response mapped.
+
+## 1. Response matrix (documented operation–response pairs)
+
+One status per row. `Scenario IDs` is `GAP` when no catalogue ID exercises the response; the proposal is in Notes.
+Notes start with the operationId.
+
+| Method | Path | Status | Scenario IDs | Notes |
+| --- | --- | --- | --- | --- |
+| POST | /pet | 405 | PET-04, PET-05, PET-06 | addPet; "Invalid input". PET-05 accepts 400 or 405; PET-06 when rejected |
+| PUT | /pet | 400 | PET-09 | updatePet; "Invalid ID supplied" |
+| PUT | /pet | 404 | PET-08 | updatePet; "Pet not found" |
+| PUT | /pet | 405 | GAP | updatePet; "Validation exception". Proposal NEW-PET-1: PUT /pet with name or photoUrls missing, or a wrong-typed field, on an existing pet → 405 per spec |
+| GET | /pet/findByStatus | 200 | PET-10, PET-11, PET-24, E2E-02 | findPetsByStatus |
+| GET | /pet/findByStatus | 400 | PET-12 | findPetsByStatus; "Invalid status value" (Q4) |
+| GET | /pet/findByTags | 200 | PET-13 | findPetsByTags; deprecated |
+| GET | /pet/findByTags | 400 | GAP | findPetsByTags; "Invalid tag value". Proposal NEW-PET-2: findByTags with no `tags` parameter or an empty value → 400 per spec (P3, deprecated) |
+| GET | /pet/{petId} | 200 | PET-14, PET-02, PET-06, PET-07, PET-17 | getPetById; api_key security |
+| GET | /pet/{petId} | 400 | PET-16 | getPetById; "Invalid ID supplied" (non-numeric, overflow) |
+| GET | /pet/{petId} | 404 | PET-15, PET-16, PET-19 | getPetById; "Pet not found" |
+| POST | /pet/{petId} | 405 | GAP | updatePetWithForm; "Invalid input". Proposal NEW-PET-3: form update of an existing pet with an invalid `status` value or a non-numeric petId → 405 per spec |
+| DELETE | /pet/{petId} | 400 | GAP | deletePet; "Invalid ID supplied". Proposal NEW-PET-4: DELETE /pet/{petId} with a non-numeric or int64-overflow ID → 400 |
+| DELETE | /pet/{petId} | 404 | PET-20 | deletePet; "Pet not found" |
+| POST | /pet/{petId}/uploadImage | 200 | PET-22 | uploadFile; ApiResponse schema |
+| GET | /store/inventory | 200 | STO-01, STO-02, STO-11, E2E-01 | getInventory; api_key security; map string → int32 |
+| POST | /store/order | 200 | STO-03, STO-04, E2E-01, E2E-02 | placeOrder |
+| POST | /store/order | 400 | STO-05, STO-06 | placeOrder; "Invalid Order" |
+| GET | /store/order/{orderId} | 200 | STO-07 | getOrderById; orderId 1..10 per spec (DEV-13) |
+| GET | /store/order/{orderId} | 400 | STO-08 | getOrderById; "Invalid ID supplied" |
+| GET | /store/order/{orderId} | 404 | STO-08, STO-09 | getOrderById; "Order not found" |
+| DELETE | /store/order/{orderId} | 400 | STO-10 | deleteOrder; non-numeric ID |
+| DELETE | /store/order/{orderId} | 404 | STO-10 | deleteOrder; delete twice |
+| POST | /user | default | USR-01, USR-02, E2E-01 | createUser; `default` = "successful operation" (DEV-08) |
+| POST | /user/createWithArray | default | USR-03 | createUsersWithArrayInput |
+| POST | /user/createWithList | default | USR-04 | createUsersWithListInput |
+| GET | /user/login | 200 | USR-11, USR-13, E2E-01 | loginUser; headers X-Rate-Limit, X-Expires-After |
+| GET | /user/login | 400 | USR-12 | loginUser; "Invalid username/password supplied" (Q3) |
+| GET | /user/logout | default | USR-13 | logoutUser |
+| GET | /user/{username} | 200 | USR-05, USR-01, USR-03, USR-04, USR-07, USR-08 | getUserByName |
+| GET | /user/{username} | 400 | GAP | getUserByName; "Invalid username supplied". Proposal NEW-USR-1: GET /user/{username} with a whitespace-only or overlong username → 400 per spec (could be folded into USR-07) |
+| GET | /user/{username} | 404 | USR-06, USR-07, USR-10 | getUserByName; "User not found" |
+| PUT | /user/{username} | 400 | GAP | updateUser; "Invalid user supplied". Proposal NEW-USR-2: PUT /user/{username} with a malformed or wrong-typed body → 400 |
+| PUT | /user/{username} | 404 | USR-09 | updateUser; "User not found" |
+| DELETE | /user/{username} | 400 | GAP | deleteUser; "Invalid username supplied". Proposal NEW-USR-3: DELETE /user/{username} with a whitespace-only or overlong username → 400 |
+| DELETE | /user/{username} | 404 | USR-10 | deleteUser; delete twice |
+
+## 2. Undocumented responses the catalogue expects
+
+Codes that catalogue scenarios expect but the spec does not document. M1.4 confirms them with evidence
+(see `docs/known-deviations.md`).
+
+| Method | Path | Status | Scenario IDs | Notes |
+| --- | --- | --- | --- | --- |
+| POST | /pet | 200 | PET-01, PET-02, PET-03, PET-06, PET-24, E2E-01 | Q1; DEV-01 |
+| POST | /pet | 400 | PET-05 | Q5; malformed JSON |
+| PUT | /pet | 200 | PET-07, PET-24, STO-02, E2E-02 | Q2; DEV-02 |
+| POST | /pet/{petId} | 200 | PET-17 | DEV-03 |
+| POST | /pet/{petId} | 404 | PET-18 | Pet does not exist |
+| DELETE | /pet/{petId} | 200 | PET-19, PET-24 | DEV-04 |
+| DELETE | /pet/{petId} | 401/403 | PET-21 | Auth matrix; Q7 |
+| POST | /pet/{petId}/uploadImage | 4xx | PET-23 | No file, wrong type, pet does not exist |
+| GET | /store/inventory | 401/403 | STO-11 | Auth matrix (api_key) |
+| DELETE | /store/order/{orderId} | 200 | STO-09 | DEV-05 |
+| PUT | /user/{username} | 200 | USR-08 | Q2; DEV-06 |
+| DELETE | /user/{username} | 200 | USR-10 | Q2; DEV-07 |
+
+The four `default`-only operations (POST /user, createWithArray, createWithList, logout) are not listed: `default`
+formally documents every status code, so their actual codes are recorded in M1.4 under DEV-08.
+
+## 3. Reverse map: catalogue ID → operations and responses
+
+`(u)` marks an undocumented response. **FLAG** = maps to no documented response.
+
+| ID | Operations and responses | Flag |
+| --- | --- | --- |
+| PET-01 | POST /pet 200 (u) | **FLAG** |
+| PET-02 | POST /pet 200 (u); GET /pet/{petId} 200 | |
+| PET-03 | POST /pet 200 (u), XML | **FLAG** |
+| PET-04 | POST /pet 405 | |
+| PET-05 | POST /pet 405 (or 400 (u)) | |
+| PET-06 | POST /pet 405 or 200 (u); GET /pet/{petId} 200 | |
+| PET-07 | PUT /pet 200 (u); GET /pet/{petId} 200 | |
+| PET-08 | PUT /pet 404 | |
+| PET-09 | PUT /pet 400 | |
+| PET-10 | GET /pet/findByStatus 200 | |
+| PET-11 | GET /pet/findByStatus 200 | |
+| PET-12 | GET /pet/findByStatus 400 | |
+| PET-13 | GET /pet/findByTags 200 | |
+| PET-14 | GET /pet/{petId} 200 | |
+| PET-15 | GET /pet/{petId} 404 | |
+| PET-16 | GET /pet/{petId} 400, 404 | |
+| PET-17 | POST /pet/{petId} 200 (u); GET /pet/{petId} 200 | |
+| PET-18 | POST /pet/{petId} 404 (u) | **FLAG** |
+| PET-19 | DELETE /pet/{petId} 200 (u); GET /pet/{petId} 404 | |
+| PET-20 | DELETE /pet/{petId} 404 | |
+| PET-21 | DELETE /pet/{petId} 200 (u) / 401/403 (u) | **FLAG** |
+| PET-22 | POST /pet/{petId}/uploadImage 200 | |
+| PET-23 | POST /pet/{petId}/uploadImage 4xx (u) | **FLAG** |
+| PET-24 | POST /pet 200 (u); PUT /pet 200 (u); GET /pet/findByStatus 200; DELETE /pet/{petId} 200 (u) | |
+| STO-01 | GET /store/inventory 200 | |
+| STO-02 | GET /store/inventory 200; PUT /pet 200 (u) | |
+| STO-03 | POST /store/order 200 | |
+| STO-04 | POST /store/order 200 | |
+| STO-05 | POST /store/order 400 | |
+| STO-06 | POST /store/order 400 | |
+| STO-07 | GET /store/order/{orderId} 200 | |
+| STO-08 | GET /store/order/{orderId} 400, 404 | |
+| STO-09 | DELETE /store/order/{orderId} 200 (u); GET /store/order/{orderId} 404 | |
+| STO-10 | DELETE /store/order/{orderId} 400, 404 | |
+| STO-11 | GET /store/inventory 200 (401/403 (u)) | |
+| USR-01 | POST /user default; GET /user/{username} 200 | |
+| USR-02 | POST /user default (4xx) | |
+| USR-03 | POST /user/createWithArray default; GET /user/{username} 200 | |
+| USR-04 | POST /user/createWithList default; GET /user/{username} 200 | |
+| USR-05 | GET /user/{username} 200 | |
+| USR-06 | GET /user/{username} 404 | |
+| USR-07 | GET /user/{username} 200, 404 | |
+| USR-08 | PUT /user/{username} 200 (u); GET /user/{username} 200 | |
+| USR-09 | PUT /user/{username} 404 | |
+| USR-10 | DELETE /user/{username} 200 (u), 404; GET /user/{username} 404 | |
+| USR-11 | GET /user/login 200 | |
+| USR-12 | GET /user/login 400 | |
+| USR-13 | GET /user/login 200; GET /user/logout default | |
+| E2E-01 | POST /user default; GET /user/login 200; POST /pet 200 (u); POST /store/order 200; GET /store/inventory 200 | |
+| E2E-02 | POST /store/order 200; PUT /pet 200 (u); GET /pet/findByStatus 200 | |
+| NFR-01 | Response time of the smoke tests (no specific response) | **FLAG** (non-functional, expected) |
+| NFR-02 | k6 load smoke, local only (no specific response) | **FLAG** (non-functional, expected) |
