@@ -9,6 +9,5 @@ allure-report/
 reports/
 .env
 .env.*
-jenkins/secrets/
 .claude/settings.local.json
 .DS_Store

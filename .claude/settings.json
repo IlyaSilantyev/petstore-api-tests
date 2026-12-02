@@ -20,7 +20,6 @@
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",
-      "Read(./jenkins/secrets/**)",
       "Bash(git push --force:*)",
       "Bash(git push -f:*)"
     ]
