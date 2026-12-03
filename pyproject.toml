@@ -17,7 +17,13 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["ruff>=0.5", "mypy>=1.10", "pre-commit>=3.7", "types-PyYAML"]
+dev = [
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "pre-commit>=3.7",
+    "types-PyYAML",
+    "datamodel-code-generator>=0.107.0",
+]
 
 [build-system]
 requires = ["hatchling"]

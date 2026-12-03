@@ -2,7 +2,7 @@ ENV ?= local
 WORKERS ?= 4
 PYTEST = uv run pytest --env $(ENV) -n $(WORKERS) --alluredir=allure-results --junitxml=reports/junit.xml
 
-.PHONY: install verify lint typecheck unit up down smoke regression contract clean
+.PHONY: install verify lint typecheck unit models up down smoke regression contract clean
 
 install:
 	uv sync
@@ -19,6 +19,9 @@ typecheck:
 
 unit:
 	uv run pytest tests/unit -m unit -q
+
+models:
+	uv run python scripts/generate_models.py
 
 up:
 	docker compose up -d petstore && ./scripts/wait-for-health.sh
