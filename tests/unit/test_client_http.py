@@ -1,0 +1,189 @@
+"""``BaseClient`` retries, response callbacks and ``Result`` (brief M2.2 sections 2, 3 and 5)."""
+
+from __future__ import annotations
+
+import logging
+import re
+from pathlib import Path
+
+import httpx
+import pytest
+from mock_sut import UNIT_SETTINGS, MockSut
+from pydantic import ValidationError
+
+from petstore.client import BaseClient, PetstoreClient
+from petstore.client.base import RETRY_ERRORS
+from petstore.models import Pet
+
+pytestmark = pytest.mark.unit
+
+RETRY_SOURCE_FILES = sorted((Path(__file__).resolve().parents[2] / "src" / "petstore").rglob("*.py"))
+
+
+def error(cls: type[httpx.TransportError]) -> httpx.TransportError:
+    return cls("boom", request=httpx.Request("GET", "http://sut.test/"))
+
+
+# Retries (rule 4): only connection errors and 502/503/504, at most 2 retries, no delay
+
+
+@pytest.mark.parametrize("status", [502, 503, 504])
+def test_retries_gateway_statuses_then_succeeds(api: PetstoreClient, sut: MockSut, status: int) -> None:
+    sut.script = [httpx.Response(status), httpx.Response(status), httpx.Response(200, json={})]
+    assert api.store.get_inventory().status == 200
+    assert len(sut.requests) == 3
+
+
+@pytest.mark.parametrize("status", [502, 503, 504])
+def test_retries_at_most_twice_and_returns_the_last_response(
+    api: PetstoreClient, sut: MockSut, status: int
+) -> None:
+    sut.script = [httpx.Response(status)] * 5
+    assert api.store.get_inventory().status == status
+    assert len(sut.requests) == 3
+
+
+@pytest.mark.parametrize("status", [400, 404, 405, 415, 500, 501])
+def test_never_retries_other_statuses(api: PetstoreClient, sut: MockSut, status: int) -> None:
+    sut.script = [httpx.Response(status), httpx.Response(200)]
+    assert api.pet.get_pet_by_id(1).status == status
+    assert len(sut.requests) == 1
+
+
+@pytest.mark.parametrize("cls", RETRY_ERRORS)
+def test_retries_connection_errors(
+    api: PetstoreClient, sut: MockSut, cls: type[httpx.TransportError]
+) -> None:
+    sut.script = [error(cls), httpx.Response(200, json={})]
+    assert api.user.logout_user().status == 200
+    assert len(sut.requests) == 2
+
+
+def test_connection_error_is_raised_after_the_last_retry(api: PetstoreClient, sut: MockSut) -> None:
+    sut.script = [error(httpx.ConnectError)] * 3
+    with pytest.raises(httpx.ConnectError):
+        api.user.logout_user()
+    assert len(sut.requests) == 3
+
+
+@pytest.mark.parametrize("cls", [httpx.WriteTimeout, httpx.PoolTimeout, httpx.UnsupportedProtocol])
+def test_other_transport_errors_are_not_retried(
+    api: PetstoreClient, sut: MockSut, cls: type[httpx.TransportError]
+) -> None:
+    sut.script = [error(cls), httpx.Response(200)]
+    with pytest.raises(cls):
+        api.user.logout_user()
+    assert len(sut.requests) == 1
+
+
+def test_max_retries_is_configurable() -> None:
+    sut = MockSut()
+    sut.script = [httpx.Response(503)] * 3
+    with PetstoreClient(UNIT_SETTINGS, max_retries=0, transport=httpx.MockTransport(sut)) as api:
+        assert api.pet.get_pet_by_id(1).status == 503
+    assert len(sut.requests) == 1
+    with pytest.raises(ValueError, match="max_retries"):
+        BaseClient(UNIT_SETTINGS, max_retries=-1)
+
+
+def test_retries_resend_the_same_body(api: PetstoreClient, sut: MockSut) -> None:
+    sut.script = [httpx.Response(503), httpx.Response(200, json={})]
+    api.pet.upload_file(1, file=b"payload", additional_metadata="m")
+    first, second = sut.requests
+    assert first.content == second.content
+    assert b"payload" in second.content
+
+
+def test_each_retry_is_logged_with_a_masked_url(
+    api: PetstoreClient, sut: MockSut, caplog: pytest.LogCaptureFixture
+) -> None:
+    sut.script = [httpx.Response(503), error(httpx.ReadTimeout), httpx.Response(200, json={})]
+    with caplog.at_level(logging.INFO, logger="petstore.http"):
+        api.user.login_user("qa", "hunter2")
+    retries = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(retries) == 2
+    assert "after 503 (attempt 2/3, no delay)" in retries[0]
+    assert "after ReadTimeout (attempt 3/3, no delay)" in retries[1]
+    assert "hunter2" not in caplog.text
+    assert "password=***" in caplog.text
+
+
+def test_no_sleep_in_the_framework() -> None:
+    pattern = re.compile(r"\bsleep\s*\(")
+    offenders = [str(path) for path in RETRY_SOURCE_FILES if pattern.search(path.read_text(encoding="utf-8"))]
+    assert offenders == []
+
+
+# Coverage callbacks (M2.4 extension point)
+
+
+def test_callbacks_receive_method_path_template_and_final_status(api: PetstoreClient, sut: MockSut) -> None:
+    seen: list[tuple[str, str, int]] = []
+    api.response_callbacks.append(lambda method, path, status: seen.append((method, path, status)))
+    sut.script = [httpx.Response(503), httpx.Response(404, json={})]
+    api.pet.get_pet_by_id(123)
+    api.user.delete_user("qa")
+    assert seen == [("GET", "/pet/{petId}", 404), ("DELETE", "/user/{username}", 200)]
+
+
+def test_callbacks_can_be_passed_to_the_constructor(sut: MockSut) -> None:
+    seen: list[str] = []
+    with PetstoreClient(
+        UNIT_SETTINGS, transport=httpx.MockTransport(sut), response_callbacks=[lambda m, p, s: seen.append(p)]
+    ) as api:
+        api.store.get_order_by_id(5)
+    assert seen == ["/store/order/{orderId}"]
+
+
+# Result[T]: lazy parsing
+
+
+def test_result_parse_success(api: PetstoreClient, sut: MockSut) -> None:
+    sut.script = [httpx.Response(200, json={"id": 7, "name": "doggie", "photoUrls": [], "status": "sold"})]
+    result = api.pet.get_pet_by_id(7)
+    assert result.parse() == Pet(id=7, name="doggie", photo_urls=[], status="sold")
+    assert result.path_template == "/pet/{petId}"
+    assert result.operation_id == "getPetById"
+    assert result.headers["content-type"] == "application/json"
+    assert isinstance(result.raw, httpx.Response)
+    assert "getPetById GET /pet/{petId} -> 200" in repr(result)
+
+
+def test_result_parse_list(api: PetstoreClient, sut: MockSut) -> None:
+    sut.script = [
+        httpx.Response(200, json=[{"name": "a", "photoUrls": []}, {"name": "b", "photoUrls": ["u"]}])
+    ]
+    pets = api.pet.find_pets_by_status("available").parse()
+    assert [p.name for p in pets] == ["a", "b"]
+
+
+def test_result_is_lazy_and_parse_failure_raises_validation_error(api: PetstoreClient, sut: MockSut) -> None:
+    body = {"id": 7, "name": "doggie", "photoUrls": [], "status": "bogus"}  # DEV-17
+    sut.script = [httpx.Response(200, json=body)]
+    result = api.pet.get_pet_by_id(7)  # no exception: parsing is lazy
+    assert result.json() == body
+    with pytest.raises(ValidationError):
+        result.parse()
+
+
+def test_result_parse_rejects_non_json(api: PetstoreClient, sut: MockSut) -> None:
+    sut.script = [httpx.Response(200, text="<Pet/>", headers={"content-type": "application/xml"})]
+    result = api.pet.get_pet_by_id(1, accept="application/xml")
+    assert result.text == "<Pet/>"
+    with pytest.raises(ValidationError):
+        result.parse()
+
+
+def test_login_result_shows_dev_23(api: PetstoreClient, sut: MockSut) -> None:
+    sut.script = [
+        httpx.Response(200, json={"code": 200, "type": "unknown", "message": "logged in user session:1"})
+    ]
+    result = api.user.login_user("qa", "pw")
+    assert result.json()["message"].startswith("logged in")
+    with pytest.raises(ValidationError):
+        result.parse()  # spec says string
+
+
+def test_inventory_parses_to_a_dict(api: PetstoreClient, sut: MockSut) -> None:
+    sut.script = [httpx.Response(200, json={"available": 3, "sold": 1})]
+    assert api.store.get_inventory().parse() == {"available": 3, "sold": 1}
