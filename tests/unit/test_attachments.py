@@ -12,7 +12,7 @@ from mock_sut import MockSut
 
 from petstore.client import PetstoreClient
 from petstore.models import User
-from petstore.utils.attachments import MASK, mask_body, mask_headers, mask_json, mask_url
+from petstore.utils.attachments import MASK, mask_body, mask_headers, mask_json, mask_text, mask_url
 
 pytestmark = pytest.mark.unit
 
@@ -103,3 +103,17 @@ def test_retries_and_errors_are_attached(api: PetstoreClient, sut: MockSut, atta
 
 def test_attach_is_a_no_op_outside_allure(api: PetstoreClient) -> None:
     assert api.user.logout_user().status == 200
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("User(id=1, password='s3cret', phone='1')", "User(id=1, password='***', phone='1')"),
+        ('{"password": "s3cret", "a": 1}', '{"password": \'***\', "a": 1}'),
+        ("{'password': 's3cret'}", "{'password': '***'}"),
+        ("username=u&password=s3cret&x=1", "username=u&password='***'&x=1"),
+        ("no secrets here", "no secrets here"),
+    ],
+)
+def test_mask_text_masks_passwords_in_free_text(text: str, expected: str) -> None:
+    assert mask_text(text) == expected

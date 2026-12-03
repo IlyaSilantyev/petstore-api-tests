@@ -1,0 +1,117 @@
+"""``known_issue`` marks (brief M2.3 section 4)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from petstore.utils.known_issues import (
+    ALLURE_LINK_MARK,
+    KnownIssue,
+    UnknownDeviationError,
+    known_issue,
+    load_deviations,
+)
+
+pytestmark = pytest.mark.unit
+pytest_plugins = ["pytester"]
+
+
+def marks_by_name(issue: KnownIssue) -> dict[str, pytest.Mark]:
+    return {decorator.mark.name: decorator.mark for decorator in issue.marks}
+
+
+def test_all_26_deviations_are_parsed_from_the_summary_table() -> None:
+    deviations = load_deviations()
+    assert sorted(deviations) == sorted(f"DEV-{n:02d}" for n in range(1, 27))
+    assert all(d.ticket_url.startswith("https://github.com/") for d in deviations.values())
+
+
+def test_dev15_mark_parts() -> None:
+    issue = known_issue("DEV-15")
+    marks = marks_by_name(issue)
+    assert set(marks) == {"known_issue", "xfail", ALLURE_LINK_MARK}
+    assert marks["known_issue"].args == ("DEV-15",)
+    xfail = marks["xfail"]
+    assert xfail.kwargs["strict"] is True
+    assert xfail.kwargs["raises"] is AssertionError
+    assert xfail.kwargs["reason"] == (
+        "DEV-15: PUT /pet creates the pet when it does not exist (no 404) "
+        "(https://github.com/IlyaSilantyev/petstore-api-tests/issues/18)"
+    )
+    link = marks[ALLURE_LINK_MARK]
+    assert link.args == ("https://github.com/IlyaSilantyev/petstore-api-tests/issues/18",)
+    assert link.kwargs == {"link_type": "issue", "name": "DEV-15 #18"}
+
+
+def test_title_with_backticks_and_colons_is_kept() -> None:
+    deviation = known_issue("DEV-20").deviation
+    assert deviation.title.endswith("(spec: `collectionFormat: multi`)")
+    assert deviation.ticket_name == "#23"
+
+
+def test_decorator_applies_every_mark() -> None:
+    def test_something() -> None: ...
+
+    decorated = known_issue("DEV-23")(test_something)
+    names = sorted(mark.name for mark in getattr(decorated, "pytestmark", []))
+    assert names == sorted(["known_issue", "xfail", ALLURE_LINK_MARK])
+
+
+def test_unknown_dev_id_raises() -> None:
+    with pytest.raises(UnknownDeviationError, match="'DEV-99' is not in the summary table"):
+        known_issue("DEV-99")
+
+
+def test_rows_without_a_ticket_are_ignored(tmp_path: Path) -> None:
+    table = tmp_path / "known-deviations.md"
+    table.write_text(
+        "| ID | Title | Class | Scenario IDs | Ticket |\n| --- | --- | --- | --- | --- |\n"
+        "| DEV-01 | One | spec defect | PET-01 | [#4](https://example.test/4) |\n"
+        "| DEV-02 | Two | spec defect | PET-02 | TBD |\n",
+        encoding="utf-8",
+    )
+    assert list(load_deviations(table)) == ["DEV-01"]
+    with pytest.raises(UnknownDeviationError):
+        known_issue("DEV-02", path=table)
+
+
+def test_strict_xfail_behaviour_in_a_real_run(pytester: pytest.Pytester) -> None:
+    pytester.makeini("[pytest]\nmarkers =\n    known_issue: x\n")
+    pytester.makepyfile(
+        """
+        import httpx
+        from petstore.utils.known_issues import known_issue
+
+        @known_issue("DEV-15")
+        def test_still_broken():
+            assert 200 == 404
+
+        @known_issue("DEV-15")
+        def test_fixed_now():
+            assert 404 == 404
+
+        @known_issue("DEV-15")
+        def test_infrastructure_error():
+            raise httpx.ConnectError("down")
+        """
+    )
+    result = pytester.runpytest("-p", "no:cacheprovider", "-p", "no:xdist")
+    result.assert_outcomes(xfailed=1, failed=2)
+    result.stdout.fnmatch_lines(["*XPASS(strict)*DEV-15*"])
+
+
+def test_unknown_dev_id_is_a_collection_error(pytester: pytest.Pytester) -> None:
+    pytester.makepyfile(
+        """
+        from petstore.utils.known_issues import known_issue
+
+        @known_issue("DEV-404")
+        def test_x():
+            pass
+        """
+    )
+    result = pytester.runpytest("-p", "no:cacheprovider", "-p", "no:xdist")
+    result.assert_outcomes(errors=1)
+    result.stdout.fnmatch_lines(["*UnknownDeviationError*DEV-404*"])

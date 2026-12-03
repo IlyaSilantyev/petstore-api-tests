@@ -1,0 +1,276 @@
+"""Schema validation (brief M2.3 section 3) on real bodies from ``docs/evidence/M1.4/``."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import allure
+import httpx
+import pytest
+from evidence import Exchange, find
+from mock_sut import MockSut
+from pydantic import TypeAdapter
+
+from petstore.client import PetstoreClient, Result
+from petstore.models import Pet
+from petstore.utils.attachments import MASK
+from petstore.utils.schema import (
+    SchemaViolation,
+    UndocumentedResponse,
+    expected_body,
+    format_checker,
+    response_schema_ref,
+    validate_response,
+)
+from petstore.utils.schema_overrides import ERROR_BODY_RULE, OVERRIDES, find_override
+
+pytestmark = pytest.mark.unit
+
+_ANY: TypeAdapter[Any] = TypeAdapter(Any)
+
+
+def make_result(
+    method: str, path: str, status: int, body: Any = None, *, content: bytes | None = None
+) -> Result[Any]:
+    raw = content if content is not None else (b"" if body is None else json.dumps(body).encode())
+    headers = {"Content-Type": "application/json"} if raw else {}
+    request = httpx.Request(method, "http://sut.test/api" + path)
+    response = httpx.Response(status, headers=headers, content=raw, request=request)
+    return Result(response, adapter=_ANY, operation_id="op", path_template=path)
+
+
+def violation(result: Result[Any]) -> SchemaViolation:
+    with pytest.raises(SchemaViolation) as caught:
+        validate_response(result)
+    return caught.value
+
+
+# Valid evidence bodies pass
+
+VALID = [
+    ("Q1-local.txt", "POST", "/pet", 200, "/pet"),  # DEV-01
+    ("Q1-local.txt", "GET", "/pet/3542537115762287941", 200, "/pet/{petId}"),
+    ("Q2-local.txt", "PUT", "/pet", 200, "/pet"),  # DEV-02
+    ("PET-17-18-formupdate-local.txt", "POST", "/pet/2066342685348729223", 200, "/pet/{petId}"),  # DEV-03
+    ("PET-17-18-formupdate-local.txt", "POST", "/pet/1083025092866339427", 404, "/pet/{petId}"),  # DEV-03
+    ("Q2-local.txt", "DELETE", "/pet/1656998646683093352", 200, "/pet/{petId}"),  # DEV-04
+    ("PET-19-20-delete-local.txt", "DELETE", "/pet/3542537115762287941", 404, "/pet/{petId}"),  # empty body
+    ("STO-09-10-delete-order-local.txt", "DELETE", "/store/order/2397", 200, "/store/order/{orderId}"),
+    ("STO-09-10-delete-order-local.txt", "DELETE", "/store/order/2397", 404, "/store/order/{orderId}"),
+    ("Q2-user-local.txt", "PUT", "/user/qa_m14_044d330a", 200, "/user/{username}"),  # DEV-06
+    ("Q2-user-local.txt", "DELETE", "/user/qa_m14_044d330a", 200, "/user/{username}"),  # DEV-07
+    ("Q2-user-local.txt", "DELETE", "/user/qa_m14_044d330a", 404, "/user/{username}"),  # empty body
+    ("Q2-user-local.txt", "POST", "/user", 200, "/user"),  # DEV-08
+    ("Q2-user-local.txt", "POST", "/user/createWithArray", 200, "/user/createWithArray"),
+    ("Q2-user-local.txt", "POST", "/user/createWithList", 200, "/user/createWithList"),
+    ("USR-13-logout-local.txt", "GET", "/user/logout", 200, "/user/logout"),
+    ("Q2-user-local.txt", "GET", "/user/qa_m14_044d330a", 200, "/user/{username}"),
+    ("Q2-user-local.txt", "GET", "/user/qa_m14_044d330a", 404, "/user/{username}"),  # DEV-09 error body
+    ("PET-15-local.txt", "GET", "/pet/", 404, "/pet/{petId}"),  # DEV-09
+    ("PET-16-getpet-ids-local.txt", "GET", "/pet/abc", 404, "/pet/{petId}"),  # DEV-14 body shape is fine
+    ("Q6-local.txt", "GET", "/store/order/1", 200, "/store/order/{orderId}"),
+    ("Q6-local.txt", "GET", "/store/order/11", 404, "/store/order/{orderId}"),
+    ("Q6-local.txt", "POST", "/store/order", 200, "/store/order"),
+    ("Q7-local.txt", "GET", "/store/inventory", 200, "/store/inventory"),
+    ("PET-11-multistatus-local.txt", "GET", "/pet/findByStatus", 200, "/pet/findByStatus"),
+    ("PET-22-23-upload-local.txt", "POST", "/uploadImage", 200, "/pet/{petId}/uploadImage"),
+    ("PET-09-putpet-invalid-local.txt", "PUT", "/pet", 400, "/pet"),  # documented 400, DEV-09
+]
+
+
+@pytest.mark.parametrize(("name", "method", "url", "status", "template"), VALID)
+def test_valid_evidence_bodies_pass(name: str, method: str, url: str, status: int, template: str) -> None:
+    result = find(name, method, url, status).result(template)
+    validate_response(result)
+    assert result.validate() is result
+    assert result.validated is True
+
+
+# Invalid bodies fail with a useful path, schema fragment and masked body
+
+
+def test_wrong_type_reports_json_path_and_expected_fragment() -> None:
+    error = violation(make_result("GET", "/pet/{petId}", 200, {"id": "abc", "name": "x", "photoUrls": []}))
+    assert error.json_path == "$.id"
+    assert error.expected == {"type": "integer", "format": "int64"}
+    assert "'abc' is not of type 'integer'" in str(error)
+    assert '"id": "abc"' in error.body
+
+
+def test_nested_wrong_type_has_the_nested_path() -> None:
+    body = {"id": 1, "name": "x", "photoUrls": [], "tags": [{"id": 1, "name": 2}]}
+    assert violation(make_result("POST", "/pet", 200, body)).json_path == "$.tags[0].name"
+
+
+def test_missing_required_field_is_reported_at_the_object() -> None:
+    error = violation(find("Q5-local.txt", "POST", "/pet", 200).result("/pet"))  # DEV-17: no name
+    assert error.json_path == "$"
+    assert "'name' is a required property" in str(error)
+
+
+def test_dev17_bogus_status_in_find_by_status_fails_the_enum() -> None:
+    error = violation(find("Q4-local.txt", "GET", "status=bogus", 200).result("/pet/findByStatus"))
+    assert error.json_path == "$[0].status"
+
+
+def test_dev17_bogus_status_in_find_by_tags_fails_the_enum() -> None:
+    error = violation(find("PET-13-findByTags-local.txt", "GET", "tags=qa", 200).result("/pet/findByTags"))
+    assert error.json_path == "$[0].status"
+
+
+def test_dev18_order_status_enum_fails() -> None:
+    error = violation(
+        find("STO-05-06-order-invalid-local.txt", "POST", "/store/order", 200).result("/store/order")
+    )
+    assert error.json_path == "$.status"
+
+
+def test_dev23_login_object_body_fails_the_spec_string() -> None:
+    error = violation(find("Q3-local.txt", "GET", "/user/login", 200).result("/user/login"))
+    assert error.json_path == "$"
+    assert error.expected == {"type": "string"}
+
+
+def test_inventory_values_must_be_int32() -> None:
+    assert violation(make_result("GET", "/store/inventory", 200, {"a": 2**31})).json_path == "$.a"
+    validate_response(make_result("GET", "/store/inventory", 200, {"a": 2**31 - 1}))
+
+
+def test_int64_range_is_checked() -> None:
+    body = {"id": 2**63, "name": "x", "photoUrls": []}
+    assert violation(make_result("GET", "/pet/{petId}", 200, body)).json_path == "$.id"
+
+
+def test_ship_date_must_be_rfc3339() -> None:
+    error = violation(make_result("POST", "/store/order", 200, {"shipDate": "2026-12-02T10:00:00.000+0000"}))
+    assert error.json_path == "$.shipDate"
+
+
+def test_format_checker_covers_date_time_and_integer_formats() -> None:
+    checker = format_checker()
+    assert {"date-time", "email", "int32", "int64"} <= set(checker.checkers)
+
+
+def test_empty_body_where_a_schema_is_required_fails() -> None:
+    assert "empty" in str(violation(make_result("GET", "/pet/{petId}", 200)))
+
+
+def test_non_json_body_fails() -> None:
+    xml = find("PET-03-xml-local.txt", "GET", "/pet/", 200).result("/pet/{petId}")
+    assert "not JSON" in str(violation(xml))
+
+
+def test_password_is_masked_in_the_violation() -> None:
+    body = {"id": "x", "username": "u", "password": "s3cret"}
+    error = violation(make_result("GET", "/user/{username}", 200, body))
+    assert "s3cret" not in str(error)
+    assert MASK in error.body
+
+
+def test_violation_is_an_assertion_error_and_is_attached(monkeypatch: pytest.MonkeyPatch) -> None:
+    attached: list[str] = []
+    monkeypatch.setattr(allure, "attach", lambda body, name=None, **_: attached.append(name or ""))
+    error = violation(make_result("GET", "/pet/{petId}", 200, {"id": "abc"}))
+    assert isinstance(error, AssertionError)
+    assert attached == ["schema violation: op GET /pet/{petId} -> 200"]
+
+
+# Override rows (DEV-01..08) and the DEV-09 error rule
+
+
+@pytest.mark.parametrize(
+    "row", OVERRIDES, ids=lambda row: f"{row.dev_id}-{row.method}-{row.path}-{row.status}"
+)
+def test_every_override_row_accepts_its_schema_and_rejects_a_wrong_body(row: Any) -> None:
+    good: Any = {"id": 1, "name": "x", "photoUrls": []} if row.schema_ref.endswith("Pet") else {"code": 200}
+    validate_response(make_result(row.method, row.path, row.status, good))
+    wrong = {"code": "x", "id": "x", "name": "n", "photoUrls": []}  # wrong type for Pet.id / ApiResponse.code
+    assert violation(make_result(row.method, row.path, row.status, wrong)).json_path in {
+        "$.code",
+        "$.id",
+    }
+    empty = make_result(row.method, row.path, row.status)
+    if row.allow_empty:
+        validate_response(empty)
+    else:
+        violation(empty)
+
+
+def test_override_rows_are_unique_and_cite_a_dev_id() -> None:
+    keys = [(row.method, row.path, row.status) for row in OVERRIDES]
+    assert len(keys) == len(set(keys))
+    assert {row.dev_id for row in OVERRIDES} == {f"DEV-0{n}" for n in range(1, 9)}
+    assert find_override("post", "/pet", 200) is OVERRIDES[0]
+
+
+def test_dev09_documented_error_status_accepts_empty_or_api_response() -> None:
+    assert expected_body("GET", "/pet/{petId}", 400).source == ERROR_BODY_RULE.dev_id
+    validate_response(make_result("GET", "/pet/{petId}", 400))
+    validate_response(
+        make_result("GET", "/pet/{petId}", 400, {"code": 400, "type": "unknown", "message": "x"})
+    )
+    assert violation(make_result("GET", "/pet/{petId}", 400, {"code": "x"})).json_path == "$.code"
+    assert violation(make_result("GET", "/pet/{petId}", 400, ["not", "an", "object"])).json_path == "$"
+
+
+def test_documented_schema_wins_over_nothing() -> None:
+    expectation = expected_body("GET", "/pet/{petId}", 200)
+    assert expectation.schema_ref == response_schema_ref("/pet/{petId}", "GET", 200)
+    assert expectation.schema_ref == "#/paths/~1pet~1{petId}/get/responses/200/schema"
+    assert expectation.source == "spec"
+
+
+def test_login_user_has_no_override() -> None:
+    assert find_override("GET", "/user/login", 200) is None
+
+
+# Undocumented statuses raise
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "status"),
+    [
+        ("POST", "/pet", 400),  # malformed JSON: not documented (DEV-01)
+        ("POST", "/pet", 415),
+        ("POST", "/pet", 500),  # DEV-16
+        ("GET", "/pet/{petId}", 500),
+        ("POST", "/user", 201),  # `default` documents nothing (DEV-08)
+        ("GET", "/user/logout", 500),
+    ],
+)
+def test_undocumented_status_raises(method: str, path: str, status: int) -> None:
+    with pytest.raises(UndocumentedResponse, match=f"-> {status} is not documented"):
+        validate_response(make_result(method, path, status, {"code": status}))
+
+
+def test_undocumented_evidence_response_raises() -> None:
+    exchange: Exchange = find("Q5-local.txt", "POST", "/pet", 500)
+    with pytest.raises(UndocumentedResponse) as caught:
+        exchange.result("/pet").validate()
+    assert isinstance(caught.value, AssertionError)
+    assert "accepted: 200, 405" in str(caught.value)
+
+
+def test_unknown_operation_raises() -> None:
+    with pytest.raises(UndocumentedResponse, match="not an operation"):
+        validate_response(make_result("PATCH", "/pet", 200, {}))
+
+
+# Result.validate() integration with the client
+
+
+def test_result_validate_chains_into_parse(api: PetstoreClient, sut: MockSut) -> None:
+    sut.script = [httpx.Response(200, json={"id": 7, "name": "doggie", "photoUrls": [], "tags": []})]
+    result = api.pet.add_pet(Pet(id=7, name="doggie", photo_urls=[]))
+    assert result.validated is False
+    assert result.validate().parse() == Pet(id=7, name="doggie", photo_urls=[], tags=[])
+    assert result.validated is True
+
+
+def test_result_validate_failure_leaves_validated_false(api: PetstoreClient, sut: MockSut) -> None:
+    sut.script = [httpx.Response(200, json={"id": "abc"})]
+    result = api.pet.get_pet_by_id(7)
+    with pytest.raises(SchemaViolation):
+        result.validate()
+    assert result.validated is False

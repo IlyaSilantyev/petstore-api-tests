@@ -6,20 +6,25 @@ eagerly. Tests choose:
 - ``result.parse()`` on normal paths: validates the body into ``T`` and raises ``pydantic.ValidationError``
   on bad data;
 - ``result.json()`` / ``result.text`` on known-issue and negative paths.
+
+``result.validate()`` checks the status and body against the spec plus the G1 overrides (rule 6) and returns
+the same ``Result``, so calls chain: ``api.pet.add_pet(pet).validate().parse()``.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Self
 
 import httpx
 from pydantic import TypeAdapter
+
+from petstore.utils.schema import validate_response
 
 
 class Result[T]:
     """The response to one operation call. ``T`` is the model the success body should match."""
 
-    __slots__ = ("_adapter", "operation_id", "path_template", "raw")
+    __slots__ = ("_adapter", "operation_id", "path_template", "raw", "validated")
 
     def __init__(
         self,
@@ -36,6 +41,8 @@ class Result[T]:
         self.path_template = path_template
         """The spec path, e.g. ``"/pet/{petId}"``."""
         self._adapter = adapter
+        self.validated = False
+        """``True`` once :meth:`validate` has passed."""
 
     @property
     def status(self) -> int:
@@ -59,6 +66,16 @@ class Result[T]:
     def parse(self) -> T:
         """Validate the JSON body into ``T``; raises ``pydantic.ValidationError`` on bad or non-JSON data."""
         return self._adapter.validate_json(self.raw.content)
+
+    def validate(self) -> Self:
+        """Validate the status and JSON body against the spec and the G1 overrides; return ``self``.
+
+        Raises ``SchemaViolation`` or ``UndocumentedResponse`` (both ``AssertionError``) from
+        :mod:`petstore.utils.schema`. Sets :attr:`validated` on success.
+        """
+        validate_response(self)
+        self.validated = True
+        return self
 
     def __repr__(self) -> str:
         return f"Result({self.operation_id} {self.raw.request.method} {self.path_template} -> {self.status})"

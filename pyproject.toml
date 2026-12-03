@@ -14,6 +14,7 @@ dependencies = [
     "pytest-rerunfailures>=14.0",
     "allure-pytest>=2.13",
     "schemathesis>=3.30",
+    "jsonschema>=4.18",
 ]
 
 [dependency-groups]
@@ -23,6 +24,7 @@ dev = [
     "pre-commit>=3.7",
     "types-PyYAML",
     "datamodel-code-generator>=0.107.0",
+    "types-jsonschema>=4.26.0.20261006",
 ]
 
 [build-system]

@@ -1,1 +1,4 @@
-"""Framework utilities: Allure attachments (M2.2); polling and schema validation follow in M2.3."""
+"""Framework utilities: Allure attachments, polling, schema validation and known-issue marks.
+
+Import from the submodules (``petstore.utils.polling``, ``.schema``, ``.known_issues``, ``.attachments``).
+"""
