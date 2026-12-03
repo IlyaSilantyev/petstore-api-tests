@@ -8,7 +8,7 @@ from typing import Any
 import allure
 import httpx
 import pytest
-from evidence import Exchange, find
+from evidence import EVIDENCE_DIR, Exchange, find
 from mock_sut import MockSut
 from pydantic import TypeAdapter
 
@@ -20,10 +20,12 @@ from petstore.utils.schema import (
     UndocumentedResponse,
     expected_body,
     format_checker,
+    is_rfc3339_date_time,
     response_schema_ref,
+    spec,
     validate_response,
 )
-from petstore.utils.schema_overrides import ERROR_BODY_RULE, OVERRIDES, find_override
+from petstore.utils.schema_overrides import API_RESPONSE, ERROR_BODY_RULE, OVERRIDES, Override, find_override
 
 pytestmark = pytest.mark.unit
 
@@ -76,6 +78,10 @@ VALID = [
     ("PET-11-multistatus-local.txt", "GET", "/pet/findByStatus", 200, "/pet/findByStatus"),
     ("PET-22-23-upload-local.txt", "POST", "/uploadImage", 200, "/pet/{petId}/uploadImage"),
     ("PET-09-putpet-invalid-local.txt", "PUT", "/pet", 400, "/pet"),  # documented 400, DEV-09
+    ("STO-05-06-order-invalid-local.txt", "POST", "/store/order", 400, "/store/order"),  # documented 400
+    ("Q5-local.txt", "POST", "/pet", 400, "/pet"),  # DEV-01 row (G2 item 4)
+    ("PET-04-local.txt", "POST", "/pet", 415, "/pet"),  # DEV-01 row (G2 item 4)
+    ("USR-02-local.txt", "POST", "/user", 400, "/user"),  # DEV-16 row (G2 item 4)
 ]
 
 
@@ -147,6 +153,25 @@ def test_ship_date_must_be_rfc3339() -> None:
     assert error.json_path == "$.shipDate"
 
 
+@pytest.mark.parametrize(
+    ("value", "valid"),
+    [
+        ("2026-12-02T10:00:00.000+00:00", True),
+        ("2026-12-02T10:00:00Z", True),
+        ("2026-12-02t10:00:00.5-05:30", True),
+        (12, True),  # `type` reports non-strings
+        ("2026-12-02T10:00:00.000+0000", False),  # Java offset
+        ("Wed Dec 02 17:03:39 UTC 2026", False),  # DEV-23 header format
+        ("2026-12-02T10:00:00", False),  # no offset
+        ("2026-12-02", False),
+        ("2026-13-02T10:00:00Z", False),  # month 13
+        ("2026-12-02T25:00:00Z", False),
+    ],
+)
+def test_rfc3339_date_time(value: object, valid: bool) -> None:
+    assert is_rfc3339_date_time(value) is valid
+
+
 def test_format_checker_covers_date_time_and_integer_formats() -> None:
     checker = format_checker()
     assert {"date-time", "email", "int32", "int64"} <= set(checker.checkers)
@@ -200,8 +225,68 @@ def test_every_override_row_accepts_its_schema_and_rejects_a_wrong_body(row: Any
 def test_override_rows_are_unique_and_cite_a_dev_id() -> None:
     keys = [(row.method, row.path, row.status) for row in OVERRIDES]
     assert len(keys) == len(set(keys))
-    assert {row.dev_id for row in OVERRIDES} == {f"DEV-0{n}" for n in range(1, 9)}
+    assert {row.dev_id for row in OVERRIDES} == {f"DEV-0{n}" for n in range(1, 9)} | {"DEV-16"}
     assert find_override("post", "/pet", 200) is OVERRIDES[0]
+
+
+def test_override_evidence_files_exist() -> None:
+    for row in OVERRIDES:
+        if row.evidence:
+            assert (EVIDENCE_DIR / row.evidence).is_file(), row
+
+
+def test_observed_error_rows_from_the_g2_pre_review() -> None:
+    added = {(r.dev_id, r.method, r.path, r.status, r.evidence) for r in OVERRIDES if r.status in (400, 415)}
+    assert added == {
+        ("DEV-01", "POST", "/pet", 400, "Q5-local.txt"),
+        ("DEV-01", "POST", "/pet", 415, "PET-04-local.txt"),
+        ("DEV-16", "POST", "/user", 400, "USR-02-local.txt"),
+    }
+
+
+def test_every_4xx_row_is_api_response_or_empty_and_no_row_is_5xx() -> None:
+    for row in OVERRIDES:
+        assert row.status < 500
+        assert row.allow_empty is (400 <= row.status < 500)
+        if row.allow_empty:
+            assert row.schema_ref == API_RESPONSE
+
+
+@pytest.mark.parametrize(
+    ("status", "schema_ref", "message"),
+    [(500, API_RESPONSE, "never an override"), (404, "#/definitions/Pet", "must use")],
+)
+def test_invalid_override_rows_are_refused(status: int, schema_ref: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        Override("DEV-16", "POST", "/pet", status, schema_ref)
+
+
+def test_removed_rows_for_unobserved_404s() -> None:
+    for path, method in [
+        ("/user", "POST"),
+        ("/user/createWithArray", "POST"),
+        ("/user/createWithList", "POST"),
+        ("/user/logout", "GET"),
+    ]:
+        assert find_override(method, path, 404) is None
+
+
+def test_every_4xx_accepts_an_empty_body() -> None:
+    """Documented 4xx (spec), override 4xx (rows) and their union over the whole spec: all allow empty."""
+    cases = {
+        (row.method, row.path, row.status) for row in OVERRIDES if row.status < 500 and row.status >= 400
+    }
+    for path, operations in spec()["paths"].items():
+        for method, operation in operations.items():
+            for code in operation["responses"]:
+                if code.isdigit() and 400 <= int(code) < 500:
+                    cases.add((method.upper(), path, int(code)))
+    assert len(cases) > 20
+    for method, path, status in sorted(cases):
+        expectation = expected_body(method, path, status)
+        assert expectation.allow_empty, (method, path, status)
+        validate_response(make_result(method, path, status))
+        assert violation(make_result(method, path, status, {"code": "x"})).json_path == "$.code"
 
 
 def test_dev09_documented_error_status_accepts_empty_or_api_response() -> None:
@@ -231,12 +316,18 @@ def test_login_user_has_no_override() -> None:
 @pytest.mark.parametrize(
     ("method", "path", "status"),
     [
-        ("POST", "/pet", 400),  # malformed JSON: not documented (DEV-01)
-        ("POST", "/pet", 415),
-        ("POST", "/pet", 500),  # DEV-16
+        ("POST", "/pet", 500),  # DEV-16: a 500 is never an override
+        ("POST", "/user", 500),
+        ("PUT", "/pet", 500),
+        ("POST", "/store/order", 500),
         ("GET", "/pet/{petId}", 500),
         ("POST", "/user", 201),  # `default` documents nothing (DEV-08)
+        ("POST", "/user", 404),  # rows removed at the G2 pre-review: never observed
+        ("POST", "/user/createWithArray", 404),
+        ("POST", "/user/createWithList", 404),
+        ("GET", "/user/logout", 404),
         ("GET", "/user/logout", 500),
+        ("POST", "/store/order", 415),  # observed only on POST /pet
     ],
 )
 def test_undocumented_status_raises(method: str, path: str, status: int) -> None:
@@ -249,7 +340,7 @@ def test_undocumented_evidence_response_raises() -> None:
     with pytest.raises(UndocumentedResponse) as caught:
         exchange.result("/pet").validate()
     assert isinstance(caught.value, AssertionError)
-    assert "accepted: 200, 405" in str(caught.value)
+    assert "accepted: 200, 400, 405, 415" in str(caught.value)
 
 
 def test_unknown_operation_raises() -> None:

@@ -5,23 +5,27 @@ validates the JSON body with ``jsonschema`` (Draft 4, the JSON Schema dialect of
 spec's own schema, resolving ``#/definitions/...`` references in ``openapi/swagger.json``:
 
 1. a G1 override row (:mod:`petstore.utils.schema_overrides`, each citing its DEV-ID);
-2. the explicitly documented status: its schema; for an error status without a schema, a non-empty body must
-   match ``ApiResponse`` (DEV-09); a documented non-error status without a schema must have an empty body.
-   ``default`` documents nothing (DEV-08);
+2. the explicitly documented status: its schema; for a 4xx without a schema, ``ApiResponse``; any other
+   documented status without a schema must have an empty body. ``default`` documents nothing (DEV-08);
 3. anything else raises :class:`UndocumentedResponse`, so new behaviour is never silently accepted.
 
-Formats ``int32``, ``int64``, ``date-time`` and ``email`` are checked. Both errors are ``AssertionError``
-subclasses (they read as test failures) and are attached to Allure with the masked body.
+On **every 4xx** an empty body is accepted (DEV-09, ``ERROR_BODY_RULE``); a non-empty one must match.
 
-openapi-core is not used: 0.23.1 loads the Swagger 2.0 document but has no 2.0 validator (``SpecError:
-Validator class not found``); see ``docs/progress/M2.3.md``.
+Formats ``int32``, ``int64``, ``date-time`` (RFC 3339, checked here without extra dependencies) and ``email``
+are checked. Both errors are ``AssertionError`` subclasses (they read as test failures) and are attached to
+Allure with the masked body.
+
+jsonschema is the validator because no Swagger 2.0 response validator fits (openapi-core 0.23.1 has none;
+it was dropped at the G2 pre-review); see ``docs/progress/M2.3.md``.
 """
 
 from __future__ import annotations
 
 import functools
 import json
+import re
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, Final, NoReturn
 
 from jsonschema import Draft4Validator, FormatChecker
@@ -39,6 +43,9 @@ if TYPE_CHECKING:
 SPEC_PATH: Final = REPO_ROOT / "openapi" / "swagger.json"
 SPEC_URI: Final = "urn:petstore:swagger.json"
 _MAX_CHARS: Final = 2000
+_RFC3339: Final = re.compile(
+    r"\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})", re.ASCII
+)
 
 
 class SchemaViolation(AssertionError):
@@ -135,7 +142,8 @@ def expected_body(method: str, path: str, status: int) -> Expectation:
     method = method.upper()
     override = find_override(method, path, status)
     if override is not None:
-        return Expectation(override.schema_ref, override.allow_empty, f"{override.dev_id} override")
+        source = f"{override.dev_id} override" + (f", {override.evidence}" if override.evidence else "")
+        return Expectation(override.schema_ref, override.allow_empty, source)
     operation = spec().get("paths", {}).get(path, {}).get(method.lower())
     if operation is None:
         raise UndocumentedResponse(f"{method} {path} is not an operation in the spec")
@@ -150,10 +158,11 @@ def expected_body(method: str, path: str, status: int) -> Expectation:
             f"{method} {path} -> {status} is not documented in the spec and has no G1 override "
             f"(accepted: {', '.join(accepted)}). Record a deviation before accepting it."
         )
+    is_4xx = ERROR_BODY_RULE.applies_to(status)
     if "schema" in response:
-        return Expectation(response_schema_ref(path, method, status), allow_empty=False, source="spec")
-    if status >= ERROR_BODY_RULE.min_status:
-        return Expectation(ERROR_BODY_RULE.schema_ref, ERROR_BODY_RULE.allow_empty, ERROR_BODY_RULE.dev_id)
+        return Expectation(response_schema_ref(path, method, status), allow_empty=is_4xx, source="spec")
+    if is_4xx:
+        return Expectation(ERROR_BODY_RULE.schema_ref, allow_empty=True, source=ERROR_BODY_RULE.dev_id)
     return Expectation(None, allow_empty=True, source="spec documents no body")
 
 
@@ -174,11 +183,28 @@ def spec() -> dict[str, Any]:
 
 
 def format_checker() -> FormatChecker:
-    """``date-time`` and ``email`` from jsonschema, plus ``int32`` and ``int64`` ranges."""
-    checker = FormatChecker(["date-time", "email"])
+    """``email`` from jsonschema, plus ``date-time`` (RFC 3339), ``int32`` and ``int64`` ranges."""
+    checker = FormatChecker(["email"])
+    checker.checks("date-time")(is_rfc3339_date_time)
     checker.checks("int32")(functools.partial(_in_range, bits=32))
     checker.checks("int64")(functools.partial(_in_range, bits=64))
     return checker
+
+
+def is_rfc3339_date_time(value: object) -> bool:
+    """RFC 3339 ``date-time``, e.g. ``2026-12-02T10:00:00.000+00:00`` or ``...Z``.
+
+    Non-strings pass (the ``type`` keyword reports them). Java's ``+0000`` offset and ``Date.toString`` fail.
+    """
+    if not isinstance(value, str):
+        return True
+    if not _RFC3339.fullmatch(value):
+        return False
+    try:
+        datetime.fromisoformat(value.upper().replace("Z", "+00:00"))
+    except ValueError:  # e.g. month 13, hour 25
+        return False
+    return True
 
 
 @functools.cache

@@ -129,8 +129,8 @@ Counts: 26 deviations; classes (approved at G1): **13 spec defect, 8 product def
 - Actual (public): same shapes for GET /pet/abc, /pet/<random>, /store/order/11
 - Evidence: docs/evidence/M1.4/PET-15-local.txt, PET-16-getpet-ids-local.txt, PET-19-20-delete-local.txt, Q6-public.txt
 - Class: spec defect (rule 6 cannot be applied to errors)
-- Test impact: validate non-empty error bodies against `definitions.ApiResponse` (they match it), allow an empty body
-  only on DELETE 404; do not assert `code` equals the HTTP status
+- Test impact: validate non-empty error bodies against `definitions.ApiResponse` (they match it); allow an empty body
+  on any 4xx (G2 pre-review 2026-12-03, was: only on DELETE 404); do not assert `code` equals the HTTP status
 - Ticket: [#12](https://github.com/IlyaSilantyev/petstore-api-tests/issues/12)        - Review date: 2027-03-03
 
 ### DEV-10: `$ref` with a sibling `xml` in Pet.tags.items
@@ -173,7 +173,7 @@ Counts: 26 deviations; classes (approved at G1): **13 spec defect, 8 product def
 - Evidence: docs/evidence/M1.4/Q6-local.txt, Q6-public.txt
 - Class: spec defect (the documented range contradicts placeOrder and our random-ID rule)
 - Test impact: tests create their own orders with random IDs, so **request-side validation of orderId against the
-  spec must be disabled** (openapi-core would reject IDs > 10); STO-08 asserts 400 for 0 and -1 per spec, marked
+  spec must be disabled** (a spec-driven request validator would reject IDs > 10); STO-08 asserts 400 for 0 and -1 per spec, marked
   known_issue; 11 → 404 when no such order exists
 - Ticket: [#16](https://github.com/IlyaSilantyev/petstore-api-tests/issues/16)        - Review date: 2027-03-03
 

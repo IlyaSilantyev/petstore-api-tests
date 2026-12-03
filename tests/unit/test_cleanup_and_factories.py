@@ -9,11 +9,12 @@ from typing import Any, cast
 import allure
 import httpx
 import pytest
-from mock_sut import MockSut
+from mock_sut import UNIT_SETTINGS, MockSut
 
 from petstore.client import PetstoreClient
 from petstore.data import CleanupRegistry, CleanupWarning, CreateFailed, ResourceFactory
 from petstore.data.cleanup import Key, Kind
+from petstore.utils.polling import PollTimeoutError
 from petstore.utils.schema import SchemaViolation
 
 pytestmark = pytest.mark.unit
@@ -258,3 +259,106 @@ def test_user_factory_failure_masks_nothing_secret(factory: ResourceFactory, sut
     with pytest.raises(CreateFailed) as caught:
         factory.user()
     assert "leak" not in str(caught.value)
+
+
+# Read-after-write polling on `public` (G2 pre-review decision 5)
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.waits: list[float] = []
+
+    def clock(self) -> float:
+        return self.now
+
+    def wait(self, seconds: float) -> None:
+        self.waits.append(seconds)
+        self.now += seconds
+
+
+def client_for(env: str, sut: MockSut) -> PetstoreClient:
+    return PetstoreClient(UNIT_SETTINGS.model_copy(update={"name": env}), transport=httpx.MockTransport(sut))
+
+
+def lagging_reads(sut: MockSut, misses: int) -> None:
+    """Echo creates; the first ``misses`` GETs answer 404 (the resource is not yet visible), then 200."""
+    stored: dict[str, Any] = {}
+    seen = {"gets": 0}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            if request.url.path.endswith("/user"):
+                user = json.loads(request.content)
+                stored[f"/api/user/{user['username']}"] = user
+                return httpx.Response(200, json={"code": 200, "type": "unknown", "message": "1"})
+            body = pet_json(request)
+            prefix = "/api/store/order/" if "order" in request.url.path else "/api/pet/"
+            stored[f"{prefix}{body['id']}"] = body
+            return httpx.Response(200, json=body)
+        seen["gets"] += 1
+        if seen["gets"] <= misses:
+            return httpx.Response(404, json={"code": 1, "type": "error", "message": "not found"})
+        return httpx.Response(200, json=stored[request.url.path])
+
+    sut.handler = answer
+
+
+def test_local_factories_do_not_poll(sut: MockSut, fake: FakeDeleters) -> None:
+    lagging_reads(sut, misses=0)
+    with client_for("local", sut) as api:
+        factory = ResourceFactory(api, fake.registry())
+        assert factory.poll_after_create is False
+        factory.order()
+        factory.user()
+    assert [r.method for r in sut.requests] == ["POST", "POST", "POST"]
+
+
+def test_public_factories_poll_until_each_resource_is_readable(sut: MockSut, fake: FakeDeleters) -> None:
+    lagging_reads(sut, misses=2)
+    clock = FakeClock()
+    with client_for("public", sut) as api:
+        factory = ResourceFactory(api, fake.registry(), wait=clock.wait, clock=clock.clock)
+        assert factory.poll_after_create is True
+        order = factory.order()
+        user = factory.user()
+    calls = [(r.method, r.url.path) for r in sut.requests]
+    pet_path = f"/api/pet/{order.pet_id}"
+    assert calls == [
+        ("POST", "/api/pet"),
+        ("GET", pet_path),
+        ("GET", pet_path),
+        ("GET", pet_path),  # third GET: 200
+        ("POST", "/api/store/order"),
+        ("GET", f"/api/store/order/{order.id}"),
+        ("POST", "/api/user"),
+        ("GET", f"/api/user/{user.username}"),
+    ]
+    assert clock.waits == [0.2, 0.2]
+
+
+def test_public_poll_times_out_after_10_seconds(sut: MockSut, fake: FakeDeleters) -> None:
+    lagging_reads(sut, misses=10**6)
+    clock = FakeClock()
+    with client_for("public", sut) as api:
+        factory = ResourceFactory(api, fake.registry(), wait=clock.wait, clock=clock.clock)
+        with pytest.raises(PollTimeoutError, match="readable after create") as caught:
+            factory.pet()
+    assert caught.value.elapsed == pytest.approx(10.0)
+    assert factory.cleanup.resources  # still registered, so teardown deletes it
+
+
+def test_public_poll_validates_the_read(sut: MockSut, fake: FakeDeleters) -> None:
+    sut.script = [
+        httpx.Response(200, json={"id": 5, "name": "x", "photoUrls": []}),
+        httpx.Response(200, json={"id": "five", "name": "x", "photoUrls": []}),
+    ]
+    with client_for("public", sut) as api:
+        factory = ResourceFactory(api, fake.registry())
+        with pytest.raises(SchemaViolation):
+            factory.pet(id=5)
+
+
+def test_explicit_poll_setting_overrides_the_environment(sut: MockSut, fake: FakeDeleters) -> None:
+    with client_for("public", sut) as api:
+        assert ResourceFactory(api, fake.registry(), poll_after_create=False).poll_after_create is False

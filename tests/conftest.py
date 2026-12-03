@@ -2,7 +2,8 @@
 
 - ``settings`` / ``run_id`` / ``api``: session scope (one ``PetstoreClient`` per xdist worker).
 - ``cleanup``: a ``CleanupRegistry``; deletes everything registered, newest first, even when the test fails.
-- ``pet_factory`` / ``order_factory`` / ``user_factory``: build, create, validate, register, return the model.
+- ``pet_factory`` / ``order_factory`` / ``user_factory``: build, create, validate, register, return the model
+  (on ``public``, also wait until a GET returns it).
 """
 
 from collections.abc import Iterator
@@ -50,7 +51,10 @@ def cleanup(api: PetstoreClient) -> Iterator[CleanupRegistry]:
 
 @pytest.fixture
 def resources(api: PetstoreClient, cleanup: CleanupRegistry) -> ResourceFactory:
-    """The factory behind ``pet_factory``, ``order_factory`` and ``user_factory`` (shares ``cleanup``)."""
+    """The factory behind ``pet_factory``, ``order_factory`` and ``user_factory`` (shares ``cleanup``).
+
+    On ``--env public`` each create is followed by polling (10 s) until a GET returns the resource.
+    """
     return ResourceFactory(api, cleanup)
 
 
