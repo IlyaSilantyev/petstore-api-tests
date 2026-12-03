@@ -1,0 +1,5 @@
+# Public Swagger Petstore. Non-gating monitoring only; never fuzz or load-test it (CLAUDE.md rule 2).
+name: public
+base_url: https://petstore.swagger.io/v2
+spec_url: https://petstore.swagger.io/v2/swagger.json
+allow_fuzzing: false

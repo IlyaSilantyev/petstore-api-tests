@@ -1,0 +1,5 @@
+# Local Petstore container (docker compose). Gating target for every suite.
+name: local
+base_url: http://localhost:8080/api
+spec_url: http://localhost:8080/api/swagger.json
+allow_fuzzing: true
