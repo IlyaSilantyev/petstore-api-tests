@@ -34,7 +34,7 @@ Auth schemes: `api_key` (header) and `petstore_auth` (OAuth2 implicit).
 
 Priorities: P1 = core CRUD, smoke and regression. P2 = secondary paths, regression. P3 = deprecated, smoke only.
 
-## 6. Scenario catalogue (52 IDs)
+## 6. Scenario catalogue (57 IDs: 52 plus PET-25..28 and USR-14, added at G1 on 2026-12-03)
 
 ### Pet
 | ID | Operation | Scenario | Technique | Expected | Priority |
@@ -63,6 +63,10 @@ Priorities: P1 = core CRUD, smoke and regression. P2 = secondary paths, regressi
 | PET-22 | POST /pet/{petId}/uploadImage | PNG and JPG with additionalMetadata | Equivalence partitioning | 200; ApiResponse schema | P2 |
 | PET-23 | POST /pet/{petId}/uploadImage | No file, empty file, text file, pet does not exist | Negative | 4xx, never 500 | P2 |
 | PET-24 | Pet lifecycle | available → pending → sold → delete | State transitions | Each state visible in findByStatus | P1 |
+| PET-25 | PUT /pet | Name or photoUrls missing, or a wrong-typed field, on an existing pet | Negative | 405 per spec; known_issue DEV-17 | P2 |
+| PET-26 | GET /pet/findByTags | No `tags` parameter or an empty value | Negative | 400 per spec; known_issue DEV-21 | P3 |
+| PET-27 | POST /pet/{petId} | Form update with an invalid status or a non-numeric petId | Negative | 405 per spec; known_issue DEV-17, DEV-14 | P2 |
+| PET-28 | DELETE /pet/{petId} | Non-numeric or int64-overflow ID | Boundary values | 400; known_issue DEV-14 | P2 |
 
 ### Store
 | ID | Operation | Scenario | Technique | Expected | Priority |
@@ -95,6 +99,7 @@ Priorities: P1 = core CRUD, smoke and regression. P2 = secondary paths, regressi
 | USR-11 | GET /user/login | Valid credentials | Equivalence partitioning | 200; X-Rate-Limit and X-Expires-After headers present | P1 |
 | USR-12 | GET /user/login | Wrong password; unknown user | Negative | 400 per spec (likely 200: known_issue) | P2 |
 | USR-13 | GET /user/logout | Log out after login | State transitions | 200 | P2 |
+| USR-14 | PUT /user/{username} | Malformed or wrong-typed body | Negative | 400 | P2 |
 
 ### End-to-end and non-functional
 | ID | Flow | Technique | Expected | Priority |
@@ -104,13 +109,13 @@ Priorities: P1 = core CRUD, smoke and regression. P2 = secondary paths, regressi
 | NFR-01 | Response time on smoke tests | Soft assertion | p95 under 800 ms locally | P3 |
 | NFR-02 | Optional k6 smoke: 5 virtual users for 1 minute (local only) | Load smoke | Error rate 0%; p95 under 500 ms | P3 |
 
-## 11. Spec deviations to confirm in Phase 0 (M1.4)
+## 11. Spec deviations to confirm in Phase 0 (M1.4; answered, evidence in docs/progress/M1.4.md)
 
-- [ ] Q1. POST /pet documents only 405. What does a valid create actually return (expected 200)?
-- [ ] Q2. PUT /pet and the user write operations document no success code. Confirm the actual codes.
-- [ ] Q3. GET /user/login with wrong credentials: 400 per spec, or 200 with a session string?
-- [ ] Q4. GET /pet/findByStatus with an invalid status: 400 per spec, or 200 with an empty list?
-- [ ] Q5. Malformed JSON on POST /pet: 400 or 405, or a 500 error?
-- [ ] Q6. GET /store/order/{orderId} with ID 11 or higher: what does it actually return?
-- [ ] Q7. Is api_key enforced on GET /pet/{petId} and DELETE /pet/{petId}, or ignored?
-- [ ] Q8. Does the Docker image behave the same as the public site for all of the above?
+- [x] Q1. POST /pet documents only 405. What does a valid create actually return (expected 200)? Answered: 200 with the Pet (DEV-01).
+- [x] Q2. PUT /pet and the user write operations document no success code. Confirm the actual codes. Answered: every write returns 200; PUT on a missing pet or user creates it (DEV-02..08, 15, 24).
+- [x] Q3. GET /user/login with wrong credentials: 400 per spec, or 200 with a session string? Answered: 200 with a session string, local and public (DEV-22).
+- [x] Q4. GET /pet/findByStatus with an invalid status: 400 per spec, or 200 with an empty list? Answered: 200 with an empty list, local and public (DEV-19).
+- [x] Q5. Malformed JSON on POST /pet: 400 or 405, or a 500 error? Answered: malformed 400, wrong types 500, nulls 200 (DEV-16, 17).
+- [x] Q6. GET /store/order/{orderId} with ID 11 or higher: what does it actually return? Answered: 404, local and public; 0 and -1 too (DEV-13, 14).
+- [x] Q7. Is api_key enforced on GET /pet/{petId} and DELETE /pet/{petId}, or ignored? Answered: ignored (DEV-11).
+- [x] Q8. Does the Docker image behave the same as the public site for all of the above? Answered: yes, for everything probed on both sides.
