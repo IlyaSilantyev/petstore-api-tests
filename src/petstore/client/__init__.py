@@ -27,13 +27,16 @@ from petstore.config import Settings
 
 
 class PetstoreClient:
-    """Facade over one :class:`BaseClient`: ``.pet``, ``.store`` and ``.user`` hold the 20 operations."""
+    """Facade over one :class:`BaseClient`: ``.pet``, ``.store`` and ``.user`` hold the 20 operations.
+
+    ``max_retries`` defaults to ``settings.max_retries``; pass a value only to override it.
+    """
 
     def __init__(
         self,
         settings: Settings,
         *,
-        max_retries: int = 2,
+        max_retries: int | None = None,
         transport: httpx.BaseTransport | None = None,
         response_callbacks: Iterable[ResponseCallback] = (),
     ) -> None:

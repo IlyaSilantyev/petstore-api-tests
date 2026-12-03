@@ -12,7 +12,7 @@ from mock_sut import UNIT_SETTINGS, MockSut
 from pydantic import ValidationError
 
 from petstore.client import BaseClient, PetstoreClient
-from petstore.client.base import RETRY_ERRORS
+from petstore.client.base import CONNECT_ERRORS, READ_ERRORS
 from petstore.models import Pet
 
 pytestmark = pytest.mark.unit
@@ -50,12 +50,49 @@ def test_never_retries_other_statuses(api: PetstoreClient, sut: MockSut, status:
     assert len(sut.requests) == 1
 
 
-@pytest.mark.parametrize("cls", RETRY_ERRORS)
-def test_retries_connection_errors(
+@pytest.mark.parametrize("cls", CONNECT_ERRORS + READ_ERRORS)
+def test_get_retries_connection_and_read_errors(
     api: PetstoreClient, sut: MockSut, cls: type[httpx.TransportError]
 ) -> None:
     sut.script = [error(cls), httpx.Response(200, json={})]
     assert api.user.logout_user().status == 200
+    assert len(sut.requests) == 2
+
+
+def test_delete_retries_a_read_timeout(api: PetstoreClient, sut: MockSut) -> None:
+    sut.script = [error(httpx.ReadTimeout), httpx.Response(200, json={})]
+    assert api.pet.delete_pet(1).status == 200
+    assert [r.method for r in sut.requests] == ["DELETE", "DELETE"]
+
+
+def test_put_retries_a_read_error(api: PetstoreClient, sut: MockSut) -> None:
+    sut.script = [error(httpx.ReadError), httpx.Response(200, json={})]
+    assert api.user.update_user("qa", {"username": "qa"}).status == 200
+    assert len(sut.requests) == 2
+
+
+@pytest.mark.parametrize("cls", READ_ERRORS)
+def test_post_does_not_retry_read_errors(
+    api: PetstoreClient, sut: MockSut, cls: type[httpx.TransportError]
+) -> None:
+    sut.script = [error(cls), httpx.Response(200, json={})]
+    with pytest.raises(cls):
+        api.store.place_order({"id": 1})
+    assert len(sut.requests) == 1
+
+
+@pytest.mark.parametrize("cls", CONNECT_ERRORS)
+def test_post_retries_connection_errors(
+    api: PetstoreClient, sut: MockSut, cls: type[httpx.TransportError]
+) -> None:
+    sut.script = [error(cls), httpx.Response(200, json={})]
+    assert api.pet.add_pet({"name": "a", "photoUrls": []}).status == 200
+    assert [r.method for r in sut.requests] == ["POST", "POST"]
+
+
+def test_post_retries_a_503(api: PetstoreClient, sut: MockSut) -> None:
+    sut.script = [httpx.Response(503), httpx.Response(200, json={})]
+    assert api.store.place_order({"id": 1}).status == 200
     assert len(sut.requests) == 2
 
 
@@ -76,12 +113,22 @@ def test_other_transport_errors_are_not_retried(
     assert len(sut.requests) == 1
 
 
-def test_max_retries_is_configurable() -> None:
+def test_max_retries_comes_from_settings() -> None:
     sut = MockSut()
     sut.script = [httpx.Response(503)] * 3
-    with PetstoreClient(UNIT_SETTINGS, max_retries=0, transport=httpx.MockTransport(sut)) as api:
+    settings = UNIT_SETTINGS.model_copy(update={"max_retries": 0})
+    with PetstoreClient(settings, transport=httpx.MockTransport(sut)) as api:
+        assert api.http.max_retries == 0
         assert api.pet.get_pet_by_id(1).status == 503
     assert len(sut.requests) == 1
+
+
+def test_max_retries_constructor_override() -> None:
+    sut = MockSut()
+    sut.script = [httpx.Response(503)] * 3
+    with PetstoreClient(UNIT_SETTINGS, max_retries=1, transport=httpx.MockTransport(sut)) as api:
+        assert api.pet.get_pet_by_id(1).status == 503
+    assert len(sut.requests) == 2
     with pytest.raises(ValueError, match="max_retries"):
         BaseClient(UNIT_SETTINGS, max_retries=-1)
 

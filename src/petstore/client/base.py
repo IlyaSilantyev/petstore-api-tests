@@ -1,9 +1,15 @@
 """``BaseClient``: the single HTTP layer (httpx) under every resource API.
 
 - Base URL and timeout come from :class:`petstore.config.Settings`.
-- Retries (CLAUDE.md rule 4): only on connection errors (:data:`RETRY_ERRORS`) and on 502, 503 and 504;
-  at most ``max_retries`` (default 2) extra attempts, sent **immediately** (rule 1 forbids sleeping). Other
-  statuses are never retried. Every retry is logged and every attempt is attached.
+- Retries (CLAUDE.md rule 4), at most ``max_retries`` extra attempts (``Settings.max_retries``, default 2),
+  sent **immediately** (rule 1 forbids sleeping):
+
+  - 502, 503 and 504, and connection-phase failures (:data:`CONNECT_ERRORS`), for every method: the request
+    never reached the server, or the gateway rejected it;
+  - read-side failures (:data:`READ_ERRORS`) only for idempotent methods (:data:`IDEMPOTENT_METHODS`); a POST
+    may already have been applied, so these are raised at once.
+
+  Other statuses and transport errors are never retried. Every retry is logged and every attempt is attached.
 - One masked Allure attachment per request/response pair (see :mod:`petstore.utils.attachments`).
 - :attr:`BaseClient.response_callbacks`: the extension point for the M2.4 coverage recorder.
 """
@@ -32,14 +38,19 @@ JSON: Final = "application/json"
 XML: Final = "application/xml"
 
 RETRY_STATUSES: Final = frozenset({502, 503, 504})
-RETRY_ERRORS: Final = (
-    httpx.ConnectError,
-    httpx.ConnectTimeout,
-    httpx.ReadError,
-    httpx.ReadTimeout,
-    httpx.RemoteProtocolError,
-)
-"""Connection failures that are retried. Other transport errors (write/pool timeouts, bad URLs) are raised."""
+CONNECT_ERRORS: Final = (httpx.ConnectError, httpx.ConnectTimeout)
+"""Connection-phase failures: the request was not sent, so they are retried for every method."""
+READ_ERRORS: Final = (httpx.ReadError, httpx.ReadTimeout, httpx.RemoteProtocolError)
+"""Read-side failures: the server may have applied the request, so only idempotent methods retry them."""
+IDEMPOTENT_METHODS: Final = frozenset({"GET", "HEAD", "OPTIONS", "PUT", "DELETE"})
+
+
+def is_retryable_error(method: str, error: httpx.TransportError) -> bool:
+    """Whether ``error`` on a ``method`` request may be retried (other transport errors never are)."""
+    if isinstance(error, CONNECT_ERRORS):
+        return True
+    return isinstance(error, READ_ERRORS) and method.upper() in IDEMPOTENT_METHODS
+
 
 ResponseCallback = Callable[[str, str, int], None]
 """Called after each operation's final response with ``(method, path_template, status_code)``."""
@@ -86,15 +97,17 @@ class BaseClient:
         self,
         settings: Settings,
         *,
-        max_retries: int = 2,
+        max_retries: int | None = None,
         transport: httpx.BaseTransport | None = None,
         response_callbacks: Iterable[ResponseCallback] = (),
     ) -> None:
-        """``transport`` replaces the network (unit tests pass ``httpx.MockTransport``)."""
-        if max_retries < 0:
+        """``max_retries`` overrides ``settings.max_retries``; ``transport`` replaces the network (unit tests
+        pass ``httpx.MockTransport``)."""
+        retries = settings.max_retries if max_retries is None else max_retries
+        if retries < 0:
             raise ValueError("max_retries must be >= 0")
         self.settings = settings
-        self.max_retries = max_retries
+        self.max_retries = retries
         self.response_callbacks: list[ResponseCallback] = list(response_callbacks)
         self._http = httpx.Client(base_url=settings.base_url, timeout=settings.timeout_s, transport=transport)
 
@@ -144,7 +157,7 @@ class BaseClient:
                 response = self._http.send(request)
             except httpx.TransportError as error:
                 self._record(request, None, started, attempt, max_attempts, path_template, error)
-                if not isinstance(error, RETRY_ERRORS) or attempt == max_attempts:
+                if not is_retryable_error(request.method, error) or attempt == max_attempts:
                     raise
                 self._log_retry(request, type(error).__name__, attempt, max_attempts)
                 continue

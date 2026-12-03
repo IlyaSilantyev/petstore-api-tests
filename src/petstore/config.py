@@ -12,10 +12,10 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import yaml
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = REPO_ROOT / "config"
@@ -36,6 +36,8 @@ class Settings(BaseModel):
     timeout_s: float = 10.0
     api_key: str = "special-key"
     """The sample server's documented public ``api_key`` value; not a secret."""
+    max_retries: Annotated[int, Field(ge=0)] = 2
+    """HTTP-layer retries (CLAUDE.md rule 4) after the first attempt; 0 disables them."""
 
 
 class UnknownEnvironmentError(ValueError):

@@ -30,6 +30,7 @@ def test_repo_configs_load_with_defaults() -> None:
     assert local.allow_fuzzing is True
     assert local.timeout_s == 10
     assert local.api_key == "special-key"
+    assert local.max_retries == 2
     public = load_settings("public")
     assert public.base_url == "https://petstore.swagger.io/v2"
     assert public.allow_fuzzing is False
@@ -62,10 +63,10 @@ def test_available_envs() -> None:
 def test_yaml_values_and_unknown_keys(tmp_path: Path) -> None:
     (tmp_path / "custom.yaml").write_text(
         "name: custom\nbase_url: http://x/api\nspec_url: http://x/s.json\nallow_fuzzing: false\n"
-        "timeout_s: 2.5\napi_key: other\n"
+        "timeout_s: 2.5\napi_key: other\nmax_retries: 0\n"
     )
     settings = load_settings("custom", config_dir=tmp_path)
-    assert (settings.timeout_s, settings.api_key) == (2.5, "other")
+    assert (settings.timeout_s, settings.api_key, settings.max_retries) == (2.5, "other", 0)
     (tmp_path / "bad.yaml").write_text("name: bad\nbase_url: u\nspec_url: s\nallow_fuzzing: false\ntypo: 1\n")
     with pytest.raises(ValidationError):
         load_settings("bad", config_dir=tmp_path)
@@ -75,3 +76,11 @@ def test_settings_are_frozen() -> None:
     settings = load_settings("local")
     with pytest.raises(ValidationError):
         settings.base_url = "http://elsewhere"
+
+
+def test_negative_max_retries_is_rejected(tmp_path: Path) -> None:
+    (tmp_path / "neg.yaml").write_text(
+        "name: neg\nbase_url: u\nspec_url: s\nallow_fuzzing: false\nmax_retries: -1\n"
+    )
+    with pytest.raises(ValidationError, match="max_retries"):
+        load_settings("neg", config_dir=tmp_path)
