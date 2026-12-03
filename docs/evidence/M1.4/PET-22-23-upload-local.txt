@@ -1,0 +1,56 @@
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet/2066342685348729223/uploadImage' '-H' 'Accept: application/json' '--form-string' 'additionalMetadata=qa_m14' '-F' 'file=@<scratchpad>/a.png;type=image/png'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"additionalMetadata: qa_m14\nUploaded a.png, 12 bytes"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet/2066342685348729223/uploadImage' '-H' 'Accept: application/json' '--form-string' 'additionalMetadata=qa_m14'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"additionalMetadata: qa_m14\nUploaded null, 0 bytes"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet/2066342685348729223/uploadImage' '-H' 'Accept: application/json' '-F' 'file=@<scratchpad>/empty.png;type=image/png'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"additionalMetadata: null\nUploaded empty.png, 0 bytes"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet/2066342685348729223/uploadImage' '-H' 'Accept: application/json' '-F' 'file=@<scratchpad>/a.txt;type=text/plain'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"additionalMetadata: null\nUploaded a.txt, 6 bytes"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet/2819908249781622854/uploadImage' '-H' 'Accept: application/json' '-F' 'file=@<scratchpad>/a.png;type=image/png'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"additionalMetadata: null\nUploaded a.png, 12 bytes"}
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/2066342685348729223' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":2066342685348729223,"name":"qa_m14_form2","photoUrls":["u"],"tags":[{"id":1,"name":"qa_m14_tag_762d47ee"}],"status":"bogus"}
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/2819908249781622854' '-H' 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":1,"type":"error","message":"Pet not found"}
+
+

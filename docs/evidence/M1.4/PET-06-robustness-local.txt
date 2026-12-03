@@ -1,0 +1,27 @@
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":3155424359372768217,"name":"qa_m14_Ünï💡 '; DROP TABLE pet;-- <script>","photoUrls":["u"]}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":3155424359372768217,"name":"qa_m14_Ünï\uD83D\uDCA1 '; DROP TABLE pet;-- <script>","photoUrls":["u"],"tags":[]}
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/3155424359372768217' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":3155424359372768217,"name":"qa_m14_Ünï\uD83D\uDCA1 '; DROP TABLE pet;-- <script>","photoUrls":["u"],"tags":[]}
+
+
+long name POST: 200
+$ curl -s http://localhost:8080/api/pet/3155424359372768217 | jq '.name|length'
+10000
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/pet/3155424359372768217'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"3155424359372768217"}
+
+

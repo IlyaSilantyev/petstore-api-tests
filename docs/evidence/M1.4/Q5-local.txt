@@ -1,0 +1,64 @@
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id": 1, "name": "x",'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":400,"type":"unknown","message":"bad input"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":"abc","name":"qa_m14","photoUrls":["u"]}'
+HTTP/1.1 500 Server Error
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":500,"type":"unknown","message":"something bad happened"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"name":123,"photoUrls":"notalist"}'
+HTTP/1.1 500 Server Error
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":500,"type":"unknown","message":"something bad happened"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":null,"name":null,"photoUrls":null}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":3542537115762287942,"tags":[]}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":99999999999999999999,"name":"qa_m14","photoUrls":["u"]}'
+HTTP/1.1 500 Server Error
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":500,"type":"unknown","message":"something bad happened"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":1,"name":"qa_m14","photoUrls":["u"],"status":"bogus"}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":1,"name":"qa_m14","photoUrls":["u"],"tags":[],"status":"bogus"}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/pet/3542537115762287942'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"3542537115762287942"}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/pet/1'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"1"}
+
+

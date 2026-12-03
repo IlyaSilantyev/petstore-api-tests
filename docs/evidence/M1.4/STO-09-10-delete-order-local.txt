@@ -1,0 +1,32 @@
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/store/order/2397513892055627973'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"2397513892055627973"}
+
+
+$ curl -s -i 'http://localhost:8080/api/store/order/2397513892055627973' '-H' 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":1,"type":"error","message":"Order not found"}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/store/order/2397513892055627973'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":404,"type":"unknown","message":"Order Not Found"}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/store/order/abc'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":404,"type":"unknown","message":"java.lang.NumberFormatException: For input string: \"abc\""}
+
+

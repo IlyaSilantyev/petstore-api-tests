@@ -1,0 +1,22 @@
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/xml' '-H' 'Accept: application/xml' '-d' '<Pet><id>3681104313670242345</id><name>qa_m14_xml</name><photoUrls><photoUrl>u1</photoUrl></photoUrls><tags><tag><id>1</id><name>t1</name></tag></tags><status>available</status></Pet>'
+HTTP/1.1 200 OK
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Pet><id>3681104313670242345</id><name>qa_m14_xml</name><photoUrls><photoUrl>u1</photoUrl></photoUrls><status>available</status><tags><tag><id>1</id><name>t1</name></tag></tags></Pet>
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/3681104313670242345' '-H' 'Accept: application/xml'
+HTTP/1.1 200 OK
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Pet><id>3681104313670242345</id><name>qa_m14_xml</name><photoUrls><photoUrl>u1</photoUrl></photoUrls><status>available</status><tags><tag><id>1</id><name>t1</name></tag></tags></Pet>
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/pet/3681104313670242345'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"3681104313670242345"}
+
+

@@ -1,0 +1,65 @@
+$ curl -s -i 'http://localhost:8080/api/pet/3542537115762287941' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":3542537115762287941,"name":"qa_m14_dog2","photoUrls":["u1"],"tags":[],"status":"pending"}
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/3542537115762287941' '-H' 'Accept: application/json' '-H' 'api_key: wrong-key'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":3542537115762287941,"name":"qa_m14_dog2","photoUrls":["u1"],"tags":[],"status":"pending"}
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/3542537115762287941' '-H' 'Accept: application/json' '-H' 'api_key: special-key'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":3542537115762287941,"name":"qa_m14_dog2","photoUrls":["u1"],"tags":[],"status":"pending"}
+
+
+$ curl -s -i 'http://localhost:8080/api/store/inventory' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"sold":1,"pending":3,"available":6}
+
+
+$ curl -s -i 'http://localhost:8080/api/store/inventory' '-H' 'Accept: application/json' '-H' 'api_key: wrong-key'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"sold":1,"pending":3,"available":6}
+
+
+# setup (not shown): POST /pet created ids 3343885842456698218 and 2510807551002595453
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/pet/3343885842456698218'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"3343885842456698218"}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/pet/2510807551002595453' '-H' 'api_key: wrong-key'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"2510807551002595453"}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/pet/3542537115762287941' '-H' 'api_key: special-key'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"3542537115762287941"}
+
+

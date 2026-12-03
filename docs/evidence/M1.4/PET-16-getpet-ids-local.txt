@@ -1,0 +1,32 @@
+$ curl -s -i 'http://localhost:8080/api/pet/abc' '-H' 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":404,"type":"unknown","message":"java.lang.NumberFormatException: For input string: \"abc\""}
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/99999999999999999999' '-H' 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":404,"type":"unknown","message":"java.lang.NumberFormatException: For input string: \"99999999999999999999\""}
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/0' '-H' 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":1,"type":"error","message":"Pet not found"}
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/-1' '-H' 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":1,"type":"error","message":"Pet not found"}
+
+

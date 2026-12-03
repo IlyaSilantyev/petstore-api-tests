@@ -1,0 +1,48 @@
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/store/order' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":1,'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":400,"type":"unknown","message":"bad input"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/store/order' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"quantity":"many"}'
+HTTP/1.1 500 Server Error
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":500,"type":"unknown","message":"something bad happened"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/store/order' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":3898115384039527704,"petId":1,"quantity":-5,"status":"bogus"}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":3898115384039527704,"petId":1,"quantity":-5,"status":"bogus","complete":false}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/store/order' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":4137327479299634578}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":4137327479299634578,"petId":0,"quantity":0,"complete":false}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/store/order/3898115384039527704'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"3898115384039527704"}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/store/order/4137327479299634578'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"4137327479299634578"}
+
+

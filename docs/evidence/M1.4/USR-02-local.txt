@@ -1,0 +1,24 @@
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"username":'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":400,"type":"unknown","message":"bad input"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":"abc","username":"qa_m14_bad"}'
+HTTP/1.1 500 Server Error
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":500,"type":"unknown","message":"something bad happened"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"0"}
+
+

@@ -10,7 +10,7 @@ You analyse the Swagger Petstore v2 API for a test-automation team. Follow CLAUD
 Scope:
 - Pin `openapi/swagger.json` and lint it. Record spec defects in `docs/known-deviations.md`.
 - Build `docs/traceability-matrix.md`: every operation × documented response → scenario IDs from the Test Plan catalogue.
-- Probe real behaviour with curl against the local container (`http://localhost:8080/v2`). Send only GET requests to the public site.
+- Probe real behaviour with curl against the local container (`http://localhost:8080/api`; run `make up` first). The image serves `/api`, the public site `/v2`. Send only GET requests to the public site.
 - For each deviation, record the request, the expected result (spec), the actual result, and a proposed class: product defect, spec defect, or accept as known issue.
 
 Write only under `docs/` and `openapi/`. Never edit `src/` or `tests/`.

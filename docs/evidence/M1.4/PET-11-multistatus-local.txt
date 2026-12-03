@@ -1,0 +1,22 @@
+$ curl -s -i 'http://localhost:8080/api/pet/findByStatus?status=sold,pending' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+[{"id":3,"category":{"id":2,"name":"Cats"},"name":"Cat 3","photoUrls":["url1","url2"],"tags":[{"id":1,"name":"tag3"},{"id":2,"name":"tag4"}],"status":"pending"},{"id":5,"category":{"id":1,"name":"Dogs"},"name":"Dog 2","photoUrls":["url1","url2"],"tags":[{"id":1,"name":"tag2"},{"id":2,"name":"tag3"}],"status":"sold"},{"id":6,"category":{"id":1,"name":"Dogs"},"name":"Dog 3","photoUrls":["url1","url2"],"tags":[{"id":1,"name":"tag3"},{"id":2,"name":"tag4"}],"status":"pending"},{"id":3542537115762287941,"name":"qa_m14_dog2","photoUrls":["u1"],"tags":[],"status":"pending"}]
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/findByStatus?status=pending&status=sold' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+[{"id":3,"category":{"id":2,"name":"Cats"},"name":"Cat 3","photoUrls":["url1","url2"],"tags":[{"id":1,"name":"tag3"},{"id":2,"name":"tag4"}],"status":"pending"},{"id":6,"category":{"id":1,"name":"Dogs"},"name":"Dog 3","photoUrls":["url1","url2"],"tags":[{"id":1,"name":"tag3"},{"id":2,"name":"tag4"}],"status":"pending"},{"id":3542537115762287941,"name":"qa_m14_dog2","photoUrls":["u1"],"tags":[],"status":"pending"}]
+
+
+# Summary: status counts per query form
+$ for q in 'status=sold&status=pending' 'status=pending&status=sold' 'status=sold,pending' 'status=pending'; do curl -s "http://localhost:8080/api/pet/findByStatus?$q" | jq -c '[.[].status]|group_by(.)|map({(.[0]):length})|add'; done
+status=sold&status=pending -> {"sold":1}
+status=pending&status=sold -> {"pending":2}
+status=sold,pending -> {"pending":2,"sold":1}
+status=pending -> {"pending":2}

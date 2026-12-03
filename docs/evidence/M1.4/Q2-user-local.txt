@@ -1,0 +1,127 @@
+# Note: the throwaway test passwords (pw_<username>) are replaced by <test-password> so that the gitleaks hook passes.
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":3808759322336763299,"username":"qa_m14_044d330a","firstName":"QA","lastName":"M14","email":"qa_m14_044d330a@example.test","password":"<test-password>","phone":"000","userStatus":1}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"3808759322336763299"}
+
+
+$ curl -s -i 'http://localhost:8080/api/user/qa_m14_044d330a' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":3808759322336763299,"username":"qa_m14_044d330a","firstName":"QA","lastName":"M14","email":"qa_m14_044d330a@example.test","password":"<test-password>","phone":"000","userStatus":1}
+
+
+$ curl -s -i '-X' 'PUT' 'http://localhost:8080/api/user/qa_m14_044d330a' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":3808759322336763299,"username":"qa_m14_044d330a","firstName":"QA2","lastName":"M14","email":"qa_m14_044d330a@example.test","password":"<test-password>","phone":"000","userStatus":1}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"3808759322336763299"}
+
+
+$ curl -s -i 'http://localhost:8080/api/user/qa_m14_044d330a' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":3808759322336763299,"username":"qa_m14_044d330a","firstName":"QA2","lastName":"M14","email":"qa_m14_044d330a@example.test","password":"<test-password>","phone":"000","userStatus":1}
+
+
+$ curl -s -i '-X' 'PUT' 'http://localhost:8080/api/user/qa_m14_0b4ae406' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":1317836088004726919,"username":"qa_m14_0b4ae406","firstName":"QA","lastName":"M14","email":"qa_m14_0b4ae406@example.test","password":"<test-password>","phone":"000","userStatus":1}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"1317836088004726919"}
+
+
+$ curl -s -i 'http://localhost:8080/api/user/qa_m14_0b4ae406' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":1317836088004726919,"username":"qa_m14_0b4ae406","firstName":"QA","lastName":"M14","email":"qa_m14_0b4ae406@example.test","password":"<test-password>","phone":"000","userStatus":1}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user/createWithArray' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '[{"id":1064561469139475596,"username":"qa_m14_e763d4e7","firstName":"QA","lastName":"M14","email":"qa_m14_e763d4e7@example.test","password":"<test-password>","phone":"000","userStatus":1}]'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"ok"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user/createWithList' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '[{"id":1954220071117271594,"username":"qa_m14_c002102b","firstName":"QA","lastName":"M14","email":"qa_m14_c002102b@example.test","password":"<test-password>","phone":"000","userStatus":1}]'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"ok"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user/createWithList' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '[]'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"ok"}
+
+
+$ curl -s -i 'http://localhost:8080/api/user/qa_m14_c002102b' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":1954220071117271594,"username":"qa_m14_c002102b","firstName":"QA","lastName":"M14","email":"qa_m14_c002102b@example.test","password":"<test-password>","phone":"000","userStatus":1}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/user/qa_m14_044d330a'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"qa_m14_044d330a"}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/user/qa_m14_0b4ae406'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"qa_m14_0b4ae406"}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/user/qa_m14_e763d4e7'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"qa_m14_e763d4e7"}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/user/qa_m14_c002102b'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"qa_m14_c002102b"}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/user/qa_m14_044d330a'
+HTTP/1.1 404 Not Found
+
+
+
+$ curl -s -i 'http://localhost:8080/api/user/qa_m14_044d330a' '-H' 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":1,"type":"error","message":"User not found"}
+
+

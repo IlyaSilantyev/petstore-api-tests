@@ -1,0 +1,7 @@
+$ curl -s -i 'https://petstore.swagger.io/v2/store/order/11' '-H' 'Accept: application/json'
+HTTP/2 404 
+content-type: application/json
+
+{"code":1,"type":"error","message":"Order not found"}
+
+

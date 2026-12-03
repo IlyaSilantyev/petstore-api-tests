@@ -1,0 +1,42 @@
+# Note: the throwaway test password is replaced by <test-password> so that the gitleaks hook passes.
+
+$ curl -s -i 'http://localhost:8080/api/user/login?username=qa_m14_044d330a&password=<test-password>' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+X-Expires-After: Wed Dec 02 17:03:39 UTC 2026
+X-Rate-Limit: 5000
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"logged in user session:1796227419242"}
+
+
+$ curl -s -i 'http://localhost:8080/api/user/login?username=qa_m14_044d330a&password=wrong' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+X-Expires-After: Wed Dec 02 17:03:39 UTC 2026
+X-Rate-Limit: 5000
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"logged in user session:1796227419251"}
+
+
+$ curl -s -i 'http://localhost:8080/api/user/login?username=qa_m14_b7ed6a82&password=x' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+X-Expires-After: Wed Dec 02 17:03:39 UTC 2026
+X-Rate-Limit: 5000
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"logged in user session:1796227419278"}
+
+
+$ curl -s -i 'http://localhost:8080/api/user/login' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+X-Expires-After: Wed Dec 02 17:03:39 UTC 2026
+X-Rate-Limit: 5000
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"logged in user session:1796227419287"}
+
+

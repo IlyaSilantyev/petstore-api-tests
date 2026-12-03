@@ -1,0 +1,64 @@
+$ curl -s -i 'http://localhost:8080/api/store/order/1' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":1,"petId":1,"quantity":2,"shipDate":"2026-12-02T15:58:28.135+00:00","status":"placed","complete":false}
+
+
+$ curl -s -i 'http://localhost:8080/api/store/order/10' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":10,"petId":3,"quantity":2,"shipDate":"2026-12-02T15:58:28.135+00:00","status":"placed","complete":false}
+
+
+$ curl -s -i 'http://localhost:8080/api/store/order/11' '-H' 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":1,"type":"error","message":"Order not found"}
+
+
+$ curl -s -i 'http://localhost:8080/api/store/order/0' '-H' 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":1,"type":"error","message":"Order not found"}
+
+
+$ curl -s -i 'http://localhost:8080/api/store/order/-1' '-H' 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":1,"type":"error","message":"Order not found"}
+
+
+$ curl -s -i 'http://localhost:8080/api/store/order/abc' '-H' 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":404,"type":"unknown","message":"java.lang.NumberFormatException: For input string: \"abc\""}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/store/order' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":2397513892055627973,"petId":1,"quantity":1,"shipDate":"2026-12-02T10:00:00.000Z","status":"placed","complete":false}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":2397513892055627973,"petId":1,"quantity":1,"shipDate":"2026-12-02T10:00:00.000+00:00","status":"placed","complete":false}
+
+
+$ curl -s -i 'http://localhost:8080/api/store/order/2397513892055627973' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":2397513892055627973,"petId":1,"quantity":1,"shipDate":"2026-12-02T10:00:00.000+00:00","status":"placed","complete":false}
+
+

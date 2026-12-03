@@ -1,0 +1,16 @@
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":3542537115762287941,"name":"qa_m14_dog","photoUrls":["u1"],"status":"available"}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":3542537115762287941,"name":"qa_m14_dog","photoUrls":["u1"],"tags":[],"status":"available"}
+
+
+$ curl -s -i 'http://localhost:8080/api/pet/3542537115762287941' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":3542537115762287941,"name":"qa_m14_dog","photoUrls":["u1"],"tags":[],"status":"available"}
+
+
