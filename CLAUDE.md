@@ -5,7 +5,7 @@ Plan, scenario catalogue and roadmap: https://claude.ai/artifact/WL8G4CYMbQXRhaH
 (tabs "Test Plan" and "Agentic Roadmap"). Progress checkpoints are in `docs/progress/<step>.md`.
 
 ## Stack
-Python 3.12+, uv, pytest, pytest-xdist, httpx, pydantic v2, openapi-core, Schemathesis, allure-pytest,
+Python 3.12+, uv, pytest, pytest-xdist, httpx, pydantic v2, jsonschema (response validation; openapi-core cannot validate Swagger 2.0 responses), Schemathesis, allure-pytest,
 ruff, mypy --strict. The system under test runs as a local `swaggerapi/petstore` container (Docker Compose).
 CI runs in GitHub Actions (`.github/workflows/`); Allure reports publish to GitHub Pages.
 

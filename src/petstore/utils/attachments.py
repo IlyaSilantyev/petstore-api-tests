@@ -24,6 +24,9 @@ MASK = "***"
 SECRET_HEADERS = frozenset({"api_key", "authorization", "cookie", "set-cookie"})
 SECRET_FIELDS = frozenset({"password"})
 _TEXT_PASSWORD = re.compile(r'("password"\s*:\s*)("(?:[^"\\]|\\.)*"|[^,}\]\s]+)', re.IGNORECASE)
+_REPR_PASSWORD = re.compile(
+    r"""(\bpassword['"]?\s*[=:]\s*)('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|[^,&)}\]\s]+)""", re.IGNORECASE
+)
 
 
 def mask_headers(headers: Iterable[tuple[str, str]]) -> list[tuple[str, str]]:
@@ -71,6 +74,12 @@ def mask_body(content: bytes, content_type: str | None) -> str:
     except ValueError:
         return _TEXT_PASSWORD.sub(rf'\1"{MASK}"', text)
     return json.dumps(mask_json(decoded), indent=2, ensure_ascii=False)
+
+
+def mask_text(text: str) -> str:
+    """Mask ``password`` values in free text: JSON (``"password": "x"``), Python reprs (``password='x'``,
+    ``'password': 'x'``) and ``password=x`` pairs."""
+    return _REPR_PASSWORD.sub(rf"\1'{MASK}'", text)
 
 
 def render_exchange(
