@@ -24,6 +24,7 @@ from petstore.client.result import Result
 from petstore.client.store import StoreApi
 from petstore.client.user import UserApi
 from petstore.config import Settings
+from petstore.utils.coverage_recorder import CallRecord
 
 
 class PetstoreClient:
@@ -49,7 +50,7 @@ class PetstoreClient:
 
     @property
     def response_callbacks(self) -> list[ResponseCallback]:
-        """Callbacks invoked with ``(method, path_template, status_code)`` after each call (M2.4 coverage)."""
+        """Callbacks invoked with a ``CallRecord`` after each call (M2.4 coverage)."""
         return self.http.response_callbacks
 
     def __enter__(self) -> Self:
@@ -69,6 +70,7 @@ __all__ = [
     "XML",
     "ApiKey",
     "BaseClient",
+    "CallRecord",
     "PetApi",
     "PetstoreClient",
     "ResponseCallback",

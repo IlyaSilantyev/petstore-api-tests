@@ -11,7 +11,7 @@ import pytest
 from mock_sut import UNIT_SETTINGS, MockSut
 from pydantic import ValidationError
 
-from petstore.client import BaseClient, PetstoreClient
+from petstore.client import BaseClient, CallRecord, PetstoreClient
 from petstore.client.base import CONNECT_ERRORS, READ_ERRORS
 from petstore.models import Pet
 
@@ -164,19 +164,37 @@ def test_no_sleep_in_the_framework() -> None:
 # Coverage callbacks (M2.4 extension point)
 
 
-def test_callbacks_receive_method_path_template_and_final_status(api: PetstoreClient, sut: MockSut) -> None:
-    seen: list[tuple[str, str, int]] = []
-    api.response_callbacks.append(lambda method, path, status: seen.append((method, path, status)))
+def test_callbacks_receive_one_call_record_with_the_final_status(api: PetstoreClient, sut: MockSut) -> None:
+    seen: list[CallRecord] = []
+    api.response_callbacks.append(seen.append)
     sut.script = [httpx.Response(503), httpx.Response(404, json={})]
     api.pet.get_pet_by_id(123)
     api.user.delete_user("qa")
-    assert seen == [("GET", "/pet/{petId}", 404), ("DELETE", "/user/{username}", 200)]
+    assert [(r.method, r.path_template, r.operation_id, r.status) for r in seen] == [
+        ("GET", "/pet/{petId}", "getPetById", 404),
+        ("DELETE", "/user/{username}", "deleteUser", 200),
+    ]
+    assert seen[0].path == ("petId",)
+    assert seen[1].path == ("username",)
+
+
+def test_callbacks_are_not_called_when_a_connection_error_is_raised(
+    api: PetstoreClient, sut: MockSut
+) -> None:
+    seen: list[CallRecord] = []
+    api.response_callbacks.append(seen.append)
+    sut.script = [error(httpx.ConnectError)] * 3
+    with pytest.raises(httpx.ConnectError):
+        api.store.get_inventory()
+    assert seen == []
 
 
 def test_callbacks_can_be_passed_to_the_constructor(sut: MockSut) -> None:
     seen: list[str] = []
     with PetstoreClient(
-        UNIT_SETTINGS, transport=httpx.MockTransport(sut), response_callbacks=[lambda m, p, s: seen.append(p)]
+        UNIT_SETTINGS,
+        transport=httpx.MockTransport(sut),
+        response_callbacks=[lambda record: seen.append(record.path_template)],
     ) as api:
         api.store.get_order_by_id(5)
     assert seen == ["/store/order/{orderId}"]

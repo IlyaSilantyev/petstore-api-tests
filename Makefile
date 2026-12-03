@@ -2,7 +2,7 @@ ENV ?= local
 WORKERS ?= 4
 PYTEST = uv run pytest --env $(ENV) -n $(WORKERS) --alluredir=allure-results --junitxml=reports/junit.xml
 
-.PHONY: install verify lint typecheck unit models up down smoke regression contract clean
+.PHONY: install verify lint typecheck unit models up down smoke regression contract coverage clean
 
 install:
 	uv sync
@@ -18,7 +18,7 @@ typecheck:
 	uv run mypy
 
 unit:
-	uv run pytest tests/unit -m unit -q
+	PETSTORE_COVERAGE=0 uv run pytest tests/unit -m unit -q
 
 models:
 	uv run python scripts/generate_models.py
@@ -37,6 +37,10 @@ regression:
 
 contract:
 	$(PYTEST) -m contract
+
+# Report from reports/coverage/raw-*.jsonl (written by any suite run). Exit 2 when there are no records.
+coverage:
+	uv run python scripts/coverage_report.py
 
 clean:
 	rm -rf allure-results reports .pytest_cache .mypy_cache .ruff_cache
