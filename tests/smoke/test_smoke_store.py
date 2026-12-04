@@ -6,8 +6,7 @@ import pytest
 from petstore.client import PetstoreClient
 from petstore.data import CleanupRegistry, OrderFactory, PetFactory, build_order
 from petstore.models import OrderStatus
-
-from ._links import deviation_link
+from petstore.utils.known_issues import deviation_link
 
 pytestmark = [pytest.mark.smoke, allure.feature("Store")]
 

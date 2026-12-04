@@ -8,6 +8,8 @@ GitHub issue (label `deviation` plus its class); review dates are quarterly.
 - M1.2 logged the spec defects found by reading and linting (DEV-01 to DEV-13).
 - M1.4 (2026-12-02) added the behavioural evidence (`docs/evidence/M1.4/`, local image 1.0.9 and a few public GETs)
   and new deviations DEV-14 to DEV-26. Public = `https://petstore.swagger.io/v2`, GET only.
+- M2.5 (2026-12-04) added DEV-27, found by the smoke suite under parallel workers (not by the M1.4 probes); its
+  class was approved by the owner on 2026-12-04.
 
 ## Summary
 
@@ -39,8 +41,9 @@ GitHub issue (label `deviation` plus its class); review dates are quarterly.
 | DEV-24 | PUT /user/{username} creates the user when it does not exist (no 404) | product defect | USR-09 | [#27](https://github.com/IlyaSilantyev/petstore-api-tests/issues/27) |
 | DEV-25 | uploadImage accepts a missing file, any file type and a non-existent pet | product defect | PET-23 | [#28](https://github.com/IlyaSilantyev/petstore-api-tests/issues/28) |
 | DEV-26 | 400 on GET and DELETE /user/{username} cannot be produced | spec defect | NEW-USR-1, NEW-USR-3 | [#29](https://github.com/IlyaSilantyev/petstore-api-tests/issues/29) |
+| DEV-27 | Collection reads return 500 while pets are written concurrently | product defect | PET-10, PET-13, STO-01, USR-01, USR-10 | [#35](https://github.com/IlyaSilantyev/petstore-api-tests/issues/35) |
 
-Counts: 26 deviations; classes (approved at G1): **13 spec defect, 8 product defect, 5 accept as known issue**.
+Counts: 27 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the owner on 2026-12-04): **13 spec defect, 9 product defect, 5 accept as known issue**.
 
 ## Entries
 
@@ -309,3 +312,24 @@ Counts: 26 deviations; classes (approved at G1): **13 spec defect, 8 product def
 - Class: spec defect (documented response with no reachable trigger; any string is a valid username)
 - Test impact: NEW-USR-1 and NEW-USR-3 were dropped at G1; the two 400 rows stay GAP with this reference
 - Ticket: [#29](https://github.com/IlyaSilantyev/petstore-api-tests/issues/29)        - Review date: 2027-03-03
+
+### DEV-27: Collection reads return 500 while pets are written concurrently
+- Operation: GET /pet/findByStatus, GET /pet/findByTags, GET /store/inventory (seen once each on POST /user and a
+  cleanup DELETE /user/{username})        - Scenario IDs: PET-10, PET-13, STO-01, USR-01, USR-10 (cleanup)
+- Spec says: 200 (and 400 for invalid input); no 5xx documented
+- Actual (local): while other clients add or delete pets at the same time, collection reads sometimes return
+  `500 {"code":500,"type":"unknown","message":"something bad happened"}`. Smoke at `-n 4`: about 1 run in 8 to 10
+  fails (over about 230 runs: findByStatus 12x, getInventory 5x, POST /user 1x, one cleanup DELETE /user 500).
+  3 threads adding and deleting pets plus 1 reader: findByStatus 500 2x, findByTags 3x, getInventory 7x. With no
+  concurrent writers: findByStatus 200 on 300 of 300 calls; smoke at `-n 1`: 20 of 20 runs pass. Likely cause: the
+  in-memory store is not safe for concurrent iteration and modification   - Actual (public): not probed
+  (concurrent writes are out of scope for the public site)
+- Found in M2.5 (smoke suite under `-n 4`), not in the M1.4 behavioural probes
+- Evidence: docs/progress/M2.5.md ("Blocker" and "Owner decisions"); docs/evidence/M2.5/DEV-27-race-local.txt
+  (`scripts/probe_dev27.py`, 3 writers + 1 reader x 300 rounds: findByStatus 500 3x, findByTags 10x, getInventory
+  3x; 0 of 900 reads failed with no writers)
+- Class: product defect (a valid read must not fail because of concurrent writes)
+- Test impact: suites run against `local` with one xdist worker (`WORKERS ?= 1` in the Makefile) until the server is
+  fixed or each worker gets its own container; tests stay parallel-safe. Not known_issue (the failure is
+  intermittent, so a strict xfail would XPASS on most runs). No retry on 500 (rule 4)
+- Ticket: [#35](https://github.com/IlyaSilantyev/petstore-api-tests/issues/35)        - Review date: 2027-03-04

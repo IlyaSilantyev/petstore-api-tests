@@ -1,0 +1,16 @@
+$ uv run python scripts/probe_dev27.py   # 2026-12-04, local swaggerapi/petstore (spec 1.0.9)
+# DEV-27 probe against http://localhost:8080/api: 3 writer threads, 300 read rounds
+
+## Reads with 3 concurrent writers (operation status: count)
+findByStatus 200: 297
+findByStatus 500: 3
+findByTags 200: 290
+findByTags 500: 10
+getInventory 200: 297
+getInventory 500: 3
+writer failures (non-200 add/delete): none
+
+## Reads with no concurrent writers
+findByStatus 200: 300
+findByTags 200: 300
+getInventory 200: 300
