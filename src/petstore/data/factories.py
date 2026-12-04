@@ -34,6 +34,7 @@ from typing import Any, Final
 from petstore.client import PetstoreClient, Result
 from petstore.data.builders import build_order, build_pet, build_user
 from petstore.data.cleanup import CleanupRegistry
+from petstore.errors import PreconditionFailed, ReadOnlyEnvironmentError
 from petstore.models import Order, Pet, User
 from petstore.utils.attachments import mask_body
 from petstore.utils.polling import Clock, PollTimeoutError, Wait, default_wait, poll_until
@@ -55,17 +56,22 @@ SetupPhase = Callable[[], AbstractContextManager[object]]
 """Returns a context manager entered around each factory call (the coverage recorder's ``setup_phase``)."""
 
 
-class PreconditionFailed(Exception):
-    """A factory could not provide its resource. Deliberately not an ``AssertionError`` (G2 F5): the test
-    errors or fails instead of a ``known_issue`` xfail swallowing it."""
+__all__ = [
+    "POLLING_ENVS",
+    "PUBLIC_POLL_TIMEOUT_S",
+    "CreateFailed",
+    "OrderFactory",
+    "PetFactory",
+    "PreconditionFailed",
+    "ReadOnlyEnvironmentError",
+    "ResourceFactory",
+    "SetupPhase",
+    "UserFactory",
+]
 
 
 class CreateFailed(PreconditionFailed):
     """A factory's create call did not answer 200."""
-
-
-class ReadOnlyEnvironmentError(PreconditionFailed):
-    """A factory was asked to write on an environment with ``read_only: true`` (``public``, decision C8)."""
 
 
 class ResourceFactory:

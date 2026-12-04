@@ -109,7 +109,7 @@ OVERRIDES: Final[tuple[Override, ...]] = (
     _error("DEV-01", "POST", "/pet", 415, "PET-04-local.txt"),  # Content-Type text/plain -> 415
     _error("DEV-16", "POST", "/user", 400, "USR-02-local.txt"),  # malformed JSON -> 400 "bad input"
     # G2 F2 (M2.6): Content-Type text/plain -> 415 on every other operation with a request body. DEV-09
-    # (undocumented 4xx, ApiResponse or empty body); pending owner approval in docs/progress/M2.6.md.
+    # (undocumented 4xx, ApiResponse or empty body); approved by the owner on 2026-12-04.
     _error("DEV-09", "PUT", "/pet", 415, _M26_415),
     _error("DEV-09", "POST", "/pet/{petId}", 415, _M26_415),
     _error("DEV-09", "POST", "/pet/{petId}/uploadImage", 415, _M26_415),
@@ -118,9 +118,10 @@ OVERRIDES: Final[tuple[Override, ...]] = (
     _error("DEV-09", "POST", "/user/createWithArray", 415, _M26_415),
     _error("DEV-09", "POST", "/user/createWithList", 415, _M26_415),
     _error("DEV-09", "PUT", "/user/{username}", 415, _M26_415),
-    # M2.6: a body that is not JSON at all -> 400 "bad input" (truncated JSON -> 500: DEV-28, no row).
-    _error("DEV-28", "POST", "/user/createWithArray", 400, _M26_DEV28),
-    _error("DEV-28", "POST", "/user/createWithList", 400, _M26_DEV28),
+    # M2.6: a body that is not JSON at all -> 400 "bad input", correct behaviour (owner, 2026-12-04: DEV-09).
+    # Truncated JSON -> 500 is DEV-28 and has no row.
+    _error("DEV-09", "POST", "/user/createWithArray", 400, _M26_DEV28),
+    _error("DEV-09", "POST", "/user/createWithList", 400, _M26_DEV28),
 )
 
 

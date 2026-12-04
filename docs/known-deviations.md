@@ -138,7 +138,10 @@ Counts: 28 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the o
 - Undocumented 4xx (G2 F2, M2.6): `Content-Type: text/plain` on every operation with a request body → `415` with an
   ApiResponse body (`{"code":415,"type":"unknown"}`, on the user and order operations with a Jersey `MessageException`
   text in `message`; `<apiResponse>` under `Accept: application/xml`). Accepted by override rows citing DEV-09 (POST
-  /pet keeps its G2 pre-review DEV-01 row)
+  /pet keeps its G2 pre-review DEV-01 row). Rows approved by the owner on 2026-12-04
+- Also DEV-09 (owner, 2026-12-04): POST /user/createWithArray and /createWithList with a body that is not JSON at
+  all → `400 {"code":400,"type":"unknown","message":"bad input"}` (correct behaviour, undocumented); override rows
+  cite DEV-09. Evidence: docs/evidence/M2.6/DEV-28-createWith-malformed-local.txt. Truncated JSON → 500 is DEV-28
 - Class: spec defect (rule 6 cannot be applied to errors)
 - Test impact: validate non-empty error bodies against `definitions.ApiResponse` (they match it); allow an empty body
   on any 4xx (G2 pre-review 2026-12-03, was: only on DELETE 404); do not assert `code` equals the HTTP status
@@ -353,5 +356,5 @@ Counts: 28 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the o
 - Evidence: docs/evidence/M2.6/DEV-28-createWith-malformed-local.txt
 - Class: product defect (a 500 for client input; the sibling POST /user answers 400)
 - Test impact: assert a 4xx, marked known_issue; never assert 500 (no override row for the 500). The `400` for a
-  non-JSON body is accepted by an override row citing DEV-28 (pending owner approval, M2.6)
+  non-JSON body is correct behaviour and is accepted by override rows citing DEV-09 (owner, 2026-12-04)
 - Ticket: [#37](https://github.com/IlyaSilantyev/petstore-api-tests/issues/37)        - Review date: 2027-03-04

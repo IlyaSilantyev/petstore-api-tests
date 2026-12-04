@@ -234,7 +234,7 @@ def test_every_override_row_accepts_its_schema_and_rejects_a_wrong_body(row: Any
 def test_override_rows_are_unique_and_cite_a_dev_id() -> None:
     keys = [(row.method, row.path, row.status) for row in OVERRIDES]
     assert len(keys) == len(set(keys))
-    assert {row.dev_id for row in OVERRIDES} == {f"DEV-0{n}" for n in range(1, 10)} | {"DEV-16", "DEV-28"}
+    assert {row.dev_id for row in OVERRIDES} == {f"DEV-0{n}" for n in range(1, 10)} | {"DEV-16"}
     assert find_override("post", "/pet", 200) is OVERRIDES[0]
 
 
@@ -252,7 +252,7 @@ def test_observed_error_rows_from_the_g2_pre_review_and_m2_6() -> None:
         ("DEV-01", "POST", "/pet", 400, "Q5-local.txt"),
         ("DEV-01", "POST", "/pet", 415, "PET-04-local.txt"),
         ("DEV-16", "POST", "/user", 400, "USR-02-local.txt"),
-        # G2 F2 (M2.6), pending owner approval
+        # G2 F2 (M2.6), approved by the owner on 2026-12-04
         ("DEV-09", "PUT", "/pet", 415, m26_415),
         ("DEV-09", "POST", "/pet/{petId}", 415, m26_415),
         ("DEV-09", "POST", "/pet/{petId}/uploadImage", 415, m26_415),
@@ -261,8 +261,8 @@ def test_observed_error_rows_from_the_g2_pre_review_and_m2_6() -> None:
         ("DEV-09", "POST", "/user/createWithArray", 415, m26_415),
         ("DEV-09", "POST", "/user/createWithList", 415, m26_415),
         ("DEV-09", "PUT", "/user/{username}", 415, m26_415),
-        ("DEV-28", "POST", "/user/createWithArray", 400, m26_dev28),
-        ("DEV-28", "POST", "/user/createWithList", 400, m26_dev28),
+        ("DEV-09", "POST", "/user/createWithArray", 400, m26_dev28),  # owner: DEV-09, not DEV-28
+        ("DEV-09", "POST", "/user/createWithList", 400, m26_dev28),
     }
 
 

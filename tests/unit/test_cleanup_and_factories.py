@@ -13,6 +13,7 @@ import httpx
 import pytest
 from mock_sut import UNIT_SETTINGS, MockSut
 
+from petstore import errors
 from petstore.client import PetstoreClient
 from petstore.data import (
     CleanupRegistry,
@@ -252,6 +253,7 @@ def test_precondition_errors_are_not_assertion_errors() -> None:
         assert not issubclass(kind, AssertionError)
         assert issubclass(kind, PreconditionFailed)
     assert issubclass(SchemaViolation, AssertionError)  # still an assertion when a test validates itself
+    assert ReadOnlyEnvironmentError is errors.ReadOnlyEnvironmentError  # one class for factories and client
 
 
 def test_create_without_an_id_registers_the_server_id(factory: ResourceFactory, sut: MockSut) -> None:
@@ -479,4 +481,4 @@ def test_known_issue_precondition_failure_is_not_an_xfail(pytester: pytest.Pytes
     result.stdout.fnmatch_lines(["FAILED *::test_create_fails_in_the_test_body*"])
     result.stdout.fnmatch_lines(["FAILED *::test_factory_validation_fails*"])
     result.stdout.fnmatch_lines(["E * petstore.data.factories.CreateFailed: *"])
-    result.stdout.fnmatch_lines(["E * petstore.data.factories.PreconditionFailed: factory precondition*"])
+    result.stdout.fnmatch_lines(["E * petstore.errors.PreconditionFailed: factory precondition*"])
