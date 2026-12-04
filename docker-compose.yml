@@ -5,7 +5,9 @@ name: petstore-api-tests
 
 services:
   petstore:
-    image: swaggerapi/petstore:latest
+    # swaggerapi/petstore:1.0.9, pinned by digest (multi-arch index; the same digest as :latest on 2026-12-04).
+    # The container serves spec version 1.0.9 (GET /api/swagger.json -> info.version), matching openapi/swagger.json.
+    image: swaggerapi/petstore@sha256:0e1dfe750f42613c266e0edf78fa3f0247c04226fe028d5b98d21cb42eb64649
     # The image is published for linux/amd64 only (runs under Rosetta on Apple silicon).
     platform: linux/amd64
     ports:

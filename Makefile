@@ -36,7 +36,7 @@ smoke:
 	$(PYTEST) -m smoke
 
 regression:
-	$(PYTEST) -m "regression or smoke"
+	$(PYTEST) -m "not unit and not contract"
 
 contract:
 	$(PYTEST) -m contract

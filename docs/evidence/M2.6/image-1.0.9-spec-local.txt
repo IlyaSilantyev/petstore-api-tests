@@ -1,0 +1,11 @@
+# M2.6 item 7 (F8): the pinned image serves spec 1.0.9, identical to openapi/swagger.json.
+# Local container only (swaggerapi/petstore:1.0.9 @sha256:0e1dfe750f42613c266e0edf78fa3f0247c04226fe028d5b98d21cb42eb64649), 2026-12-04.
+
+$ docker compose ps --format "{{.Image}}"
+swaggerapi/petstore@sha256:0e1dfe750f42613c266e0edf78fa3f0247c04226fe028d5b98d21cb42eb64649
+
+$ curl -s http://localhost:8080/api/swagger.json | python3 -c "import json,sys; print(json.load(sys.stdin)['info']['version'])"
+1.0.9
+
+$ diff <(curl -s http://localhost:8080/api/swagger.json | python3 -m json.tool --sort-keys) <(python3 -m json.tool --sort-keys openapi/swagger.json) && echo identical
+identical

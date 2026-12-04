@@ -6,6 +6,9 @@ Every pet a writer adds is deleted by the same writer. Usage::
 
     make up
     uv run python scripts/probe_dev27.py > docs/evidence/M2.5/DEV-27-race-local.txt
+
+Kept until #35 (DEV-27) is closed, then delete it (G2 decision C7). It uses httpx directly on purpose: it is a
+diagnostic script outside the client layer and outside ``tests/``.
 """
 
 from __future__ import annotations
