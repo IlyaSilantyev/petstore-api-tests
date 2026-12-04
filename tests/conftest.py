@@ -4,9 +4,15 @@
 - ``cleanup``: a ``CleanupRegistry``; deletes everything registered, newest first, even when the test fails.
 - ``pet_factory`` / ``order_factory`` / ``user_factory``: build, create, validate, register, return the model
   (on ``public``, also wait until a GET returns it).
+- Coverage (M2.4): ``coverage_recorder`` (session, one per worker) is registered on ``api`` and writes
+  ``reports/coverage/raw-<worker>.jsonl`` at session end; an autouse fixture tags each call with the test's
+  node ID and ``allure.id``; ``cleanup`` teardown deletes are tagged as cleanup (excluded from the metrics).
+  The controller empties ``reports/coverage/`` at session start.
+  ``PETSTORE_COVERAGE=0`` turns all of it off. ``make coverage`` builds the report.
 """
 
 from collections.abc import Iterator
+from contextlib import nullcontext
 
 import pytest
 
@@ -14,10 +20,23 @@ from petstore.client import PetstoreClient
 from petstore.config import Settings, available_envs, load_settings
 from petstore.data import CleanupRegistry, OrderFactory, PetFactory, ResourceFactory, UserFactory
 from petstore.data import run_id as current_run_id
+from petstore.utils.coverage_recorder import (
+    CoverageRecorder,
+    allure_id_of,
+    recording_enabled,
+    reset_output_dir,
+    worker_id,
+)
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--env", default="local", choices=available_envs(), help="Target environment")
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """On the controller (or without xdist) remove the previous coverage files; workers never delete."""
+    if recording_enabled():
+        reset_output_dir(session.config)
 
 
 @pytest.fixture(scope="session")
@@ -34,19 +53,48 @@ def run_id() -> str:
 
 
 @pytest.fixture(scope="session")
-def api(settings: Settings) -> Iterator[PetstoreClient]:
-    """The API client for ``--env``; one per worker process."""
+def coverage_recorder(pytestconfig: pytest.Config) -> Iterator[CoverageRecorder | None]:
+    """This worker's recorder (``None`` if ``PETSTORE_COVERAGE=0``); writes its raw file at session end
+    (nothing when it recorded no calls)."""
+    if not recording_enabled():
+        yield None
+        return
+    recorder = CoverageRecorder(worker=worker_id(pytestconfig))
+    yield recorder
+    recorder.write()
+
+
+@pytest.fixture(autouse=True)
+def _coverage_test_context(
+    request: pytest.FixtureRequest, coverage_recorder: CoverageRecorder | None
+) -> Iterator[None]:
+    """Attribute every call of this test (fixture setup and cleanup too) to its node ID and ``allure.id``."""
+    if coverage_recorder is None:
+        yield
+        return
+    coverage_recorder.start_test(request.node.nodeid, allure_id_of(request.node))
+    yield
+    coverage_recorder.end_test()
+
+
+@pytest.fixture(scope="session")
+def api(settings: Settings, coverage_recorder: CoverageRecorder | None) -> Iterator[PetstoreClient]:
+    """The API client for ``--env``; one per worker process. Every call is recorded for coverage."""
     with PetstoreClient(settings) as client:
+        if coverage_recorder is not None:
+            client.response_callbacks.append(coverage_recorder)
         yield client
 
 
 @pytest.fixture
-def cleanup(api: PetstoreClient) -> Iterator[CleanupRegistry]:
+def cleanup(api: PetstoreClient, coverage_recorder: CoverageRecorder | None) -> Iterator[CleanupRegistry]:
     """``register_pet(id)``, ``register_order(id)``, ``register_user(username)``: deleted after the test,
-    pass or fail. Failures become one ``CleanupWarning`` and never change the test's result."""
+    pass or fail. Failures become one ``CleanupWarning`` and never change the test's result.
+    The deletes are recorded as cleanup calls and do not count for coverage."""
     registry = CleanupRegistry.for_client(api)
     yield registry
-    registry.close()
+    with coverage_recorder.cleanup_phase() if coverage_recorder is not None else nullcontext():
+        registry.close()
 
 
 @pytest.fixture

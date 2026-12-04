@@ -11,7 +11,8 @@
 
   Other statuses and transport errors are never retried. Every retry is logged and every attempt is attached.
 - One masked Allure attachment per request/response pair (see :mod:`petstore.utils.attachments`).
-- :attr:`BaseClient.response_callbacks`: the extension point for the M2.4 coverage recorder.
+- :attr:`BaseClient.response_callbacks`: called with one :class:`~petstore.utils.coverage_recorder.CallRecord`
+  per operation call (the M2.4 coverage recorder); parameter names only, never values.
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ from pydantic_core import to_jsonable_python
 from petstore.client.result import Result
 from petstore.config import Settings
 from petstore.utils.attachments import attach_text, mask_url, render_exchange
+from petstore.utils.coverage_recorder import CallRecord
 
 logger = logging.getLogger("petstore.http")
 
@@ -52,8 +54,10 @@ def is_retryable_error(method: str, error: httpx.TransportError) -> bool:
     return isinstance(error, READ_ERRORS) and method.upper() in IDEMPOTENT_METHODS
 
 
-ResponseCallback = Callable[[str, str, int], None]
-"""Called after each operation's final response with ``(method, path_template, status_code)``."""
+ResponseCallback = Callable[[CallRecord], None]
+"""Called after each operation's final response with its :class:`CallRecord` (method, path template,
+operationId, final status and the parameter names sent by location). Not called when a connection error is
+raised, and not for retried 502/503/504 attempts."""
 
 JsonBody = BaseModel | Mapping[str, Any] | Sequence[Any] | str | bytes
 """A JSON request body: a model or plain data (serialised to JSON), or ``str``/``bytes`` sent as-is."""
@@ -145,8 +149,21 @@ class BaseClient:
         )
         request.read()  # buffer the body so it can be attached and re-sent on retry
         response = self._send(request, path_template)
-        for callback in self.response_callbacks:
-            callback(method, path_template, response.status_code)
+        if self.response_callbacks:
+            record = CallRecord.build(
+                method,
+                path_template,
+                operation_id=operation_id,
+                status=response.status_code,
+                path_params=path_params,
+                params=params,
+                headers=headers,
+                content=content,
+                data=data,
+                files=files,
+            )
+            for callback in self.response_callbacks:
+                callback(record)
         return Result(response, adapter=adapter, operation_id=operation_id, path_template=path_template)
 
     def _send(self, request: httpx.Request, path_template: str) -> httpx.Response:
