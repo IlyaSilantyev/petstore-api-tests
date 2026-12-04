@@ -1,7 +1,7 @@
 """Response validation against the pinned spec (CLAUDE.md rule 6).
 
 ``validate_response(result)`` finds the expected body for the call's method, path template and status, then
-validates the JSON body with ``jsonschema`` (Draft 4, the JSON Schema dialect of Swagger 2.0) against the
+validates the body with ``jsonschema`` (Draft 4, the JSON Schema dialect of Swagger 2.0) against the
 spec's own schema, resolving ``#/definitions/...`` references in ``openapi/swagger.json``:
 
 1. a G1 override row (:mod:`petstore.utils.schema_overrides`, each citing its DEV-ID);
@@ -10,6 +10,10 @@ spec's own schema, resolving ``#/definitions/...`` references in ``openapi/swagg
 3. anything else raises :class:`UndocumentedResponse`, so new behaviour is never silently accepted.
 
 On **every 4xx** an empty body is accepted (DEV-09, ``ERROR_BODY_RULE``); a non-empty one must match.
+
+The body is decoded by its Content-Type: XML (``application/xml``) goes through
+:func:`petstore.utils.xml.xml_to_dict` with the expected schema, so it meets the same JSON Schema as a JSON
+body (F1); anything else must be JSON.
 
 Formats ``int32``, ``int64``, ``date-time`` (RFC 3339, checked here without extra dependencies) and ``email``
 are checked. Both errors are ``AssertionError`` subclasses (they read as test failures) and are attached to
@@ -33,14 +37,15 @@ from jsonschema.exceptions import best_match
 from referencing import Registry
 from referencing.jsonschema import DRAFT4
 
-from petstore.config import REPO_ROOT
 from petstore.utils.attachments import attach_text, mask_body
 from petstore.utils.schema_overrides import ERROR_BODY_RULE, OVERRIDES, find_override
+from petstore.utils.spec import SPEC_PATH as SPEC_PATH
+from petstore.utils.spec import spec
+from petstore.utils.xml import is_xml, xml_to_dict
 
 if TYPE_CHECKING:
     from petstore.client.result import Result
 
-SPEC_PATH: Final = REPO_ROOT / "openapi" / "swagger.json"
 SPEC_URI: Final = "urn:petstore:swagger.json"
 _MAX_CHARS: Final = 2000
 _RFC3339: Final = re.compile(
@@ -81,8 +86,9 @@ class Expectation:
 
 
 def validate_response(result: Result[Any]) -> None:
-    """Validate ``result``'s status and JSON body. Raises :class:`UndocumentedResponse` or
-    :class:`SchemaViolation` (both ``AssertionError``); returns ``None`` when the body is valid."""
+    """Validate ``result``'s status and body (JSON, or XML by Content-Type). Raises
+    :class:`UndocumentedResponse` or :class:`SchemaViolation` (both ``AssertionError``); returns ``None`` when
+    the body is valid."""
     method = result.raw.request.method.upper()
     operation = f"{result.operation_id} {method} {result.path_template} -> {result.status}"
     try:
@@ -104,16 +110,26 @@ def validate_response(result: Result[Any]) -> None:
     if expectation.schema_ref is None:
         _fail(operation, f"expected an empty body ({expectation.source})", "$", None, body_text)
     try:
-        body = json.loads(content)
+        body = decode_body(content, content_type, expectation.schema_ref)
     except ValueError:
+        kind = "well-formed XML" if is_xml(content_type) else "JSON"
         _fail(
             operation,
-            f"the body is not JSON (Content-Type: {content_type})",
+            f"the body is not {kind} (Content-Type: {content_type})",
             "$",
             expectation.schema_ref,
             body_text,
         )
     validate_instance(body, expectation.schema_ref, operation=operation, source=expectation.source)
+
+
+def decode_body(content: bytes, content_type: str | None, schema_ref: str | None = None) -> Any:
+    """Decode a response body by its Content-Type: XML via :func:`~petstore.utils.xml.xml_to_dict` (typed
+    by ``schema_ref`` when given), anything else as JSON. Raises ``ValueError`` (``XmlFormatError`` or
+    ``json.JSONDecodeError``) when the body cannot be decoded."""
+    if is_xml(content_type):
+        return xml_to_dict(content, {"$ref": schema_ref} if schema_ref else None)
+    return json.loads(content)
 
 
 def validate_instance(
@@ -173,13 +189,6 @@ def response_schema_ref(path: str, method: str, status: int) -> str:
     """
     escaped = path.replace("~", "~0").replace("/", "~1")
     return f"#/paths/{escaped}/{method.lower()}/responses/{status}/schema"
-
-
-@functools.cache
-def spec() -> dict[str, Any]:
-    """The pinned spec (``openapi/swagger.json``), loaded once."""
-    loaded: dict[str, Any] = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
-    return loaded
 
 
 def format_checker() -> FormatChecker:

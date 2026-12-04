@@ -1,4 +1,4 @@
-"""Real exchanges recorded in ``docs/evidence/M1.4/`` (curl transcripts), replayed as ``Result`` objects."""
+"""Real exchanges recorded in ``docs/evidence/`` (curl transcripts), replayed as ``Result`` objects."""
 
 from __future__ import annotations
 
@@ -30,10 +30,15 @@ class Exchange:
         return Result(response, adapter=_ANY, operation_id=operation_id, path_template=path_template)
 
 
+def evidence_path(name: str) -> Path:
+    """``docs/evidence/M1.4/<name>`` for a bare name, ``docs/evidence/<name>`` for ``"M2.6/<file>"``."""
+    return EVIDENCE_DIR.parent / name if "/" in name else EVIDENCE_DIR / name
+
+
 def exchanges(name: str) -> list[Exchange]:
-    """Every ``$ curl`` call and its response in ``docs/evidence/M1.4/<name>``."""
+    """Every ``$ curl`` call and its response in the evidence file ``name`` (see :func:`evidence_path`)."""
     found: list[Exchange] = []
-    blocks = (EVIDENCE_DIR / name).read_text(encoding="utf-8").split("$ curl ")[1:]
+    blocks = evidence_path(name).read_text(encoding="utf-8").split("$ curl ")[1:]
     for block in blocks:
         command, _, rest = block.partition("\n")
         args = shlex.split(command)

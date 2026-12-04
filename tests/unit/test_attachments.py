@@ -54,6 +54,9 @@ def test_mask_json_at_any_depth() -> None:
         (b"username=qa&password=s3cret", "application/x-www-form-urlencoded", "s3cret"),
         (b'{"password": "s3cret", "broken": [', "application/json", "s3cret"),
         (b'{"password": 12345, "x": 1', "text/plain", "12345"),
+        (b"username=qa&password=s3cret", "text/plain", "s3cret"),
+        (b"<User><username>qa</username><password>s3cret</password></User>", "application/xml", "s3cret"),
+        (b"<User><password>s3cret</password></User>", "text/xml; charset=utf-8", "s3cret"),
     ],
 )
 def test_mask_body(content: bytes, content_type: str, secret: str) -> None:
@@ -112,6 +115,8 @@ def test_attach_is_a_no_op_outside_allure(api: PetstoreClient) -> None:
         ('{"password": "s3cret", "a": 1}', '{"password": \'***\', "a": 1}'),
         ("{'password': 's3cret'}", "{'password': '***'}"),
         ("username=u&password=s3cret&x=1", "username=u&password='***'&x=1"),
+        ("<User><password>s3cret</password></User>", "<User><password>***</password></User>"),
+        ("<a><PASSWORD x='1'>s\n3</PASSWORD></a>", "<a><PASSWORD x='1'>***</PASSWORD></a>"),
         ("no secrets here", "no secrets here"),
     ],
 )

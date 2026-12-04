@@ -2,7 +2,15 @@
 
 from petstore.data.builders import build_order, build_pet, build_user
 from petstore.data.cleanup import CleanupFailure, CleanupRegistry, CleanupWarning
-from petstore.data.factories import CreateFailed, OrderFactory, PetFactory, ResourceFactory, UserFactory
+from petstore.data.factories import (
+    CreateFailed,
+    OrderFactory,
+    PetFactory,
+    PreconditionFailed,
+    ReadOnlyEnvironmentError,
+    ResourceFactory,
+    UserFactory,
+)
 from petstore.data.ids import InvalidRunIdError, new_id, new_username, run_id
 
 __all__ = [
@@ -13,6 +21,8 @@ __all__ = [
     "InvalidRunIdError",
     "OrderFactory",
     "PetFactory",
+    "PreconditionFailed",
+    "ReadOnlyEnvironmentError",
     "ResourceFactory",
     "UserFactory",
     "build_order",

@@ -38,6 +38,9 @@ class Settings(BaseModel):
     """The sample server's documented public ``api_key`` value; not a secret."""
     max_retries: Annotated[int, Field(ge=0)] = 2
     """HTTP-layer retries (CLAUDE.md rule 4) after the first attempt; 0 disables them."""
+    read_only: bool = False
+    """No writes on this environment (``public``, G2 decision C8): the factories refuse to create, and tests
+    marked ``writes`` are skipped at collection."""
 
 
 class UnknownEnvironmentError(ValueError):

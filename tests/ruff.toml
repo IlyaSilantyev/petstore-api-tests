@@ -1,0 +1,9 @@
+# Suite tests (tests/<suite>/): the root pyproject settings plus the client-layer bans (G2 F6, F10).
+# tests/unit/ruff.toml switches back to the root list, since unit tests drive httpx.MockTransport directly.
+extend = "../pyproject.toml"
+
+[lint.flake8-tidy-imports.banned-api]
+"time.sleep".msg = "CLAUDE.md rule 1: use petstore.utils.polling.poll_until"
+"httpx".msg = "Tests never call httpx directly; use the PetstoreClient operations (CLAUDE.md layout)"
+"petstore.client.base".msg = "The HTTP layer is private to the client (F10); use the PetstoreClient operations"
+"petstore.client.BaseClient".msg = "The HTTP layer is private to the client (F10); use the PetstoreClient operations"

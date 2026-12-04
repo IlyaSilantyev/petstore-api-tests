@@ -23,6 +23,7 @@ def test_get_inventory(api: PetstoreClient) -> None:
 
 
 @allure.id("STO-03")
+@pytest.mark.writes
 @allure.story("placeOrder")
 @allure.title("Place an order with status {status}")
 @pytest.mark.parametrize("status", [OrderStatus.placed])
@@ -41,6 +42,7 @@ def test_place_order(
 
 
 @allure.id("STO-09")
+@pytest.mark.writes
 @allure.story("deleteOrder")
 @allure.title("Delete an order, then get it")
 @deviation_link("DEV-05")

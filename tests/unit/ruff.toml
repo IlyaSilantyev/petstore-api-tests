@@ -1,0 +1,2 @@
+# Framework unit tests: the root pyproject settings only (time.sleep banned; httpx allowed for MockTransport).
+extend = "../../pyproject.toml"

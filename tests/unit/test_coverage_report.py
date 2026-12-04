@@ -52,10 +52,11 @@ def rec(
     allure_id: str | None = None,
     worker: str = "gw0",
     cleanup: bool = False,
+    setup: bool = False,
     **params: tuple[str, ...],
 ) -> RecordedCall:
     call = CallRecord(method, template, OP_IDS.get((method, template), "unknownOp"), status, **params)
-    return RecordedCall(call, worker, node, allure_id, cleanup)
+    return RecordedCall(call, worker, node, allure_id, cleanup, setup)
 
 
 def full_records(*, skip: AbstractSet[tuple[str, str, str]] = frozenset()) -> list[RecordedCall]:
@@ -99,15 +100,15 @@ def test_empty_run_covers_nothing() -> None:
     assert (report.responses_covered, report.responses_total) == (0, 36)
     assert (report.reachable_covered, report.reachable_total) == (0, 34)
     assert (report.parameters_covered, report.parameters_total) == (0, 25)
-    assert not report.operations_gate_passed
-    assert not report.responses_gate_passed
+    assert not report.operations_meets_target
+    assert not report.responses_meets_target
 
 
 def test_every_pair_covered() -> None:
     report = report_of(full_records())
     assert (report.operations_covered, report.responses_covered, report.reachable_covered) == (20, 36, 34)
-    assert report.operations_gate_passed
-    assert report.responses_gate_passed
+    assert report.operations_meets_target
+    assert report.responses_meets_target
     assert all(row.calls == 1 for row in report.responses)
     # 200 on the four default-only operations covers default and is not undocumented (G2 decision 1)
     assert report.undocumented == ()
@@ -124,7 +125,7 @@ def test_dev26_pairs_are_excluded_from_the_reachable_denominator() -> None:
     report = report_of(full_records(skip=DEV26))
     assert (report.responses_covered, report.responses_total) == (34, 36)
     assert (report.reachable_covered, report.reachable_total) == (34, 34)
-    assert report.responses_gate_passed  # 94.4% >= 90%
+    assert report.responses_meets_target  # 94.4% >= 90%
     for method, path, status in DEV26:
         row = response(report, method, path, status)
         assert row.unreachable == "DEV-26"
@@ -137,10 +138,10 @@ def test_response_gate_is_33_of_36() -> None:
     assert not two_more & DEV26
     at_32 = report_of(full_records(skip=DEV26 | two_more))
     assert at_32.responses_covered == 32
-    assert not at_32.responses_gate_passed
+    assert not at_32.responses_meets_target
     at_33 = report_of(full_records(skip=DEV26 | set(reachable[:1])))
     assert at_33.responses_covered == 33
-    assert at_33.responses_gate_passed
+    assert at_33.responses_meets_target
 
 
 def test_default_rule() -> None:
@@ -168,7 +169,7 @@ def test_undocumented_accepted_vs_unexpected() -> None:
             rec("DELETE", "/pet/{petId}", 200),  # DEV-04 row
             rec("POST", "/pet/{petId}", 404),  # DEV-03 row
             rec("GET", "/pet/{petId}", 500),  # no row: 5xx stay failures
-            rec("POST", "/store/order", 415),  # no row
+            rec("GET", "/store/inventory", 406),  # no row (Accept: application/xml)
             rec("POST", "/user/createWithArray", 404),  # covers default: not listed
             rec("POST", "/user", 200),  # covers default: not listed (DEV-08 row not needed)
             rec("GET", "/pet/{petId}", 404),  # documented: not listed
@@ -182,7 +183,7 @@ def test_undocumented_accepted_vs_unexpected() -> None:
         ("DELETE", "/pet/{petId}", 200),
         ("POST", "/pet/{petId}", 404),
         ("GET", "/pet/{petId}", 500),
-        ("POST", "/store/order", 415),
+        ("GET", "/store/inventory", 406),
         ("GET", "/not/in/spec", 200),
     }
     assert rows[("POST", "/pet", 200)].verdict == "accepted (DEV-01)"
@@ -191,7 +192,7 @@ def test_undocumented_accepted_vs_unexpected() -> None:
     assert rows[("POST", "/pet", 415)].verdict == "accepted (DEV-01)"
     assert rows[("DELETE", "/pet/{petId}", 200)].verdict == "accepted (DEV-04)"
     assert rows[("POST", "/pet/{petId}", 404)].verdict == "accepted (DEV-03)"
-    for key in [("GET", "/pet/{petId}", 500), ("POST", "/store/order", 415), ("GET", "/not/in/spec", 200)]:
+    for key in [("GET", "/pet/{petId}", 500), ("GET", "/store/inventory", 406), ("GET", "/not/in/spec", 200)]:
         assert rows[key].verdict == "unexpected"
     assert rows[("GET", "/not/in/spec", 200)].operation_id == "unknownOp"
     assert (report.accepted_count, report.unexpected_count) == (4, 3)
@@ -248,8 +249,39 @@ def test_cleanup_calls_are_excluded_from_every_metric() -> None:
     assert params == (("header", "api_key", False), ("path", "petId", True))
     assert (mixed.record_count, mixed.cleanup_count) == (1, 5)
     assert mixed.to_json()["cleanup_records_excluded"] == 5
-    assert "(5 cleanup calls excluded)" in render_summary(mixed)
-    assert "5 cleanup calls (teardown deletes) excluded from every metric" in render_html(mixed)
+    assert "(5 cleanup and 0 setup calls excluded)" in render_summary(mixed)
+    assert "5 cleanup calls (teardown deletes) and 0 setup calls (factories) excluded" in render_html(mixed)
+
+
+def test_setup_calls_are_excluded_from_every_metric_and_counted() -> None:
+    """G2 decision C6: factory calls never count; the report shows how many there were."""
+    setup = [
+        rec("POST", "/pet", 200, setup=True, body=("body",)),
+        rec("POST", "/store/order", 200, setup=True, body=("body",)),
+        rec("POST", "/user", 200, setup=True, body=("body",)),
+        rec("GET", "/pet/{petId}", 200, setup=True, path=("petId",)),
+    ]
+    only_setup = report_of(setup)
+    assert only_setup.operations_covered == 0
+    assert only_setup.responses_covered == 0
+    assert only_setup.parameters_covered == 0
+    assert only_setup.undocumented == ()
+    assert (only_setup.record_count, only_setup.setup_count, only_setup.cleanup_count) == (0, 4, 0)
+
+    mixed = report_of([*setup, rec("GET", "/pet/{petId}", 200, path=("petId",))])
+    assert response(mixed, "GET", "/pet/{petId}", "200").calls == 1
+    assert dict((op.operation_id, calls) for op, calls in mixed.operations)["addPet"] == 0
+    assert mixed.to_json()["setup_records_excluded"] == 4
+    assert "(0 cleanup and 4 setup calls excluded)" in render_summary(mixed)
+    assert "4 setup calls (factories) excluded from every metric" in render_html(mixed)
+
+
+def test_target_properties_are_named_meets_target() -> None:
+    """G2 decision C4: ``*_meets_target`` (information), never ``*_gate_passed``."""
+    report = report_of([])
+    assert not hasattr(report, "operations_gate_passed")
+    assert not hasattr(report, "responses_gate_passed")
+    assert "meets_target" in report.to_json()["summary"]["gates"]["responses"]
 
 
 def test_parameter_coverage() -> None:

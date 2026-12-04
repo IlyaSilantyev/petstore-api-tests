@@ -1,0 +1,118 @@
+# M2.6 item 1 (F1): XML responses (Accept: application/xml) on every operation that produces XML.
+# Local container only (swaggerapi/petstore:1.0.9 @sha256:0e1dfe750f42613c266e0edf78fa3f0247c04226fe028d5b98d21cb42eb64649), 2026-12-04.
+# Date, Server and Access-Control-* response headers removed.
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/xml' '-H' 'Accept: application/xml' '-d' '<Pet><id>73051103410258</id><category><id>2</id><name>c</name></category><name>qa_m26_xml</name><photoUrls><photoUrl>u1</photoUrl><photoUrl>u2</photoUrl></photoUrls><tags><tag><id>1</id><name>t1</name></tag></tags><status>qa_m26_bogus</status></Pet>'
+HTTP/1.1 200 OK
+Content-Type: application/xml
+Content-Length: 304
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Pet><category><id>2</id><name>c</name></category><id>73051103410258</id><name>qa_m26_xml</name><photoUrls><photoUrl>u1</photoUrl><photoUrl>u2</photoUrl></photoUrls><status>qa_m26_bogus</status><tags><tag><id>1</id><name>t1</name></tag></tags></Pet>
+
+$ curl -s -i '-X' 'PUT' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/xml' '-H' 'Accept: application/xml' '-d' '<Pet><id>73051103410258</id><name>qa_m26_xml2</name><photoUrls/></Pet>'
+HTTP/1.1 200 OK
+Content-Type: application/xml
+Content-Length: 132
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Pet><id>73051103410258</id><name>qa_m26_xml2</name><photoUrls/><tags/></Pet>
+
+$ curl -s -i 'http://localhost:8080/api/pet/73051103410258' '-H' 'Accept: application/xml'
+HTTP/1.1 200 OK
+Content-Type: application/xml
+Content-Length: 132
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Pet><id>73051103410258</id><name>qa_m26_xml2</name><photoUrls/><tags/></Pet>
+
+$ curl -s -i 'http://localhost:8080/api/pet/findByStatus?status=qa_m26_bogus' '-H' 'Accept: application/xml'
+HTTP/1.1 200 OK
+Content-Type: application/xml
+Content-Length: 68
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><pets></pets>
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/store/order' '-H' 'Content-Type: application/json' '-H' 'Accept: application/xml' '-d' '{"id":73051103410258,"petId":73051103410258,"quantity":1,"shipDate":"2026-12-04T10:00:00.000+00:00","status":"placed","complete":false}'
+HTTP/1.1 200 OK
+Content-Type: application/xml
+Content-Length: 234
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Order><complete>false</complete><id>73051103410258</id><petId>73051103410258</petId><quantity>1</quantity><shipDate>2026-12-04T10:00:00Z</shipDate><status>placed</status></Order>
+
+$ curl -s -i 'http://localhost:8080/api/store/order/73051103410258' '-H' 'Accept: application/xml'
+HTTP/1.1 200 OK
+Content-Type: application/xml
+Content-Length: 234
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Order><complete>false</complete><id>73051103410258</id><petId>73051103410258</petId><quantity>1</quantity><shipDate>2026-12-04T10:00:00Z</shipDate><status>placed</status></Order>
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user' '-H' 'Content-Type: application/json' '-H' 'Accept: application/xml' '-d' '{"id":1,"username":"qa_m26_xml_24249","password":"s3cret-m26","email":"a@example.com","userStatus":0}'
+HTTP/1.1 200 OK
+Content-Type: application/xml
+Content-Length: 122
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><apiResponse><message>1</message><type>unknown</type></apiResponse>
+
+$ curl -s -i 'http://localhost:8080/api/user/qa_m26_xml_24249' '-H' 'Accept: application/xml'
+HTTP/1.1 200 OK
+Content-Type: application/xml
+Content-Length: 200
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><User><email>a@example.com</email><id>1</id><password>s3cret-m26</password><userStatus>0</userStatus><username>qa_m26_xml_24249</username></User>
+
+$ curl -s -i 'http://localhost:8080/api/user/login?username=qa_m26_xml_24249&password=s3cret-m26' '-H' 'Accept: application/xml'
+HTTP/1.1 200 OK
+X-Expires-After: Fri Dec 04 13:45:19 UTC 2026
+X-Rate-Limit: 5000
+Content-Type: application/xml
+Content-Length: 157
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><apiResponse><message>logged in user session:1796388319869</message><type>unknown</type></apiResponse>
+
+$ curl -s -i 'http://localhost:8080/api/user/logout' '-H' 'Accept: application/xml'
+HTTP/1.1 200 OK
+Content-Type: application/xml
+Content-Length: 123
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><apiResponse><message>ok</message><type>unknown</type></apiResponse>
+
+$ curl -s -i 'http://localhost:8080/api/user/qa_m26_nobody_25246' '-H' 'Accept: application/xml'
+HTTP/1.1 404 Not Found
+Content-Type: application/xml
+Content-Length: 133
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><apiResponse><message>User not found</message><type>error</type></apiResponse>
+
+$ curl -s -i 'http://localhost:8080/api/pet/0' '-H' 'Accept: application/xml'
+HTTP/1.1 404 Not Found
+Content-Type: application/xml
+Content-Length: 132
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><apiResponse><message>Pet not found</message><type>error</type></apiResponse>
+
+$ curl -s -i 'http://localhost:8080/api/store/inventory' '-H' 'Accept: application/xml'
+HTTP/1.1 406 Not Acceptable
+Content-Type: application/xml
+Content-Length: 102
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><apiResponse><type>unknown</type></apiResponse>
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/store/order/73051103410258' '-H' 'Accept: application/xml'
+HTTP/1.1 200 OK
+Content-Type: application/xml
+Content-Length: 135
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><apiResponse><message>73051103410258</message><type>unknown</type></apiResponse>
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/user/qa_m26_xml_24249' '-H' 'Accept: application/xml'
+HTTP/1.1 200 OK
+Content-Type: application/xml
+Content-Length: 137
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><apiResponse><message>qa_m26_xml_24249</message><type>unknown</type></apiResponse>
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/pet/73051103410258' '-H' 'Accept: application/xml'
+HTTP/1.1 200 OK
+Content-Type: application/xml
+Content-Length: 135
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><apiResponse><message>73051103410258</message><type>unknown</type></apiResponse>
+

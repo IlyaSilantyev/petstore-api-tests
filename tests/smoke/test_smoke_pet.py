@@ -14,6 +14,7 @@ pytestmark = [pytest.mark.smoke, allure.feature("Pet")]
 
 
 @allure.id("PET-01")
+@pytest.mark.writes
 @allure.story("addPet")
 @allure.title("Create a pet with only the required fields (name, photoUrls)")
 @deviation_link("DEV-01")
@@ -30,6 +31,7 @@ def test_create_pet_with_required_fields(api: PetstoreClient, cleanup: CleanupRe
 
 
 @allure.id("PET-14")
+@pytest.mark.writes
 @allure.story("getPetById")
 @allure.title("Get an existing pet by ID")
 def test_get_existing_pet(api: PetstoreClient, pet_factory: PetFactory) -> None:
@@ -43,6 +45,7 @@ def test_get_existing_pet(api: PetstoreClient, pet_factory: PetFactory) -> None:
 
 
 @allure.id("PET-10")
+@pytest.mark.writes
 @allure.story("findPetsByStatus")
 @allure.title("Find pets by status {status}")
 @pytest.mark.parametrize("status", [PetStatus.available])
@@ -59,6 +62,7 @@ def test_find_pets_by_status(api: PetstoreClient, pet_factory: PetFactory, statu
 
 
 @allure.id("PET-13")
+@pytest.mark.writes
 @allure.story("findPetsByTags")
 @allure.title("Find pets by a tag unique to this test")
 def test_find_pets_by_tag(api: PetstoreClient, pet_factory: PetFactory, run_id: str) -> None:
@@ -73,6 +77,7 @@ def test_find_pets_by_tag(api: PetstoreClient, pet_factory: PetFactory, run_id: 
 
 
 @allure.id("PET-19")
+@pytest.mark.writes
 @allure.story("deletePet")
 @allure.title("Delete a pet, then get it")
 @deviation_link("DEV-04")

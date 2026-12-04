@@ -1,0 +1,113 @@
+# M2.6 item 2 (F2): Content-Type text/plain on every operation that takes a request body.
+# Local container only (swaggerapi/petstore:1.0.9 @sha256:0e1dfe750f42613c266e0edf78fa3f0247c04226fe028d5b98d21cb42eb64649), 2026-12-04.
+# Date, Server and Access-Control-* response headers removed.
+
+# Setup: a pet and a user that exist, so the 415 is not a 404 in disguise
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet' '-H' 'Content-Type: application/json' '-d' '{"id":73061569318165,"name":"qa_m26_415","photoUrls":[]}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":73061569318165,"name":"qa_m26_415","photoUrls":[],"tags":[]}
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user' '-H' 'Content-Type: application/json' '-d' '{"id":73061569318165,"username":"qa_m26_415_7400"}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"73061569318165"}
+
+# Every operation with a request body, sent Content-Type: text/plain
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet' '-H' 'Content-Type: text/plain' '-H' 'Accept: application/json' '-d' '{"id":73061569318165,"name":"qa_m26_415","photoUrls":[]}'
+HTTP/1.1 415 Unsupported Media Type
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":415,"type":"unknown"}
+
+$ curl -s -i '-X' 'PUT' 'http://localhost:8080/api/pet' '-H' 'Content-Type: text/plain' '-H' 'Accept: application/json' '-d' '{"id":73061569318165,"name":"qa_m26_415","photoUrls":[]}'
+HTTP/1.1 415 Unsupported Media Type
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":415,"type":"unknown"}
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/store/order' '-H' 'Content-Type: text/plain' '-H' 'Accept: application/json' '-d' '{"id":73061569318165,"petId":73061569318165,"quantity":1}'
+HTTP/1.1 415 Unsupported Media Type
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":415,"type":"unknown","message":"com.sun.jersey.api.MessageException: A message body reader for Java class io.swagger.sample.model.Order, and Java type class io.swagger.sample.model.Order, and MIME media type text/plain was not found.\nThe registered message body readers compatible with the MIME media type are:\n*/* ->\n  com.sun.jersey.core.impl.provider.entity.FormProvider\n  com.sun.jersey.core.impl.provider.entity.StringProvider\n  com.sun.jersey.core.impl.provider.entity.ByteArrayProvider\n  com.sun.jersey.core.impl.provider.entity.FileProvider\n  com.sun.jersey.core.impl.provider.entity.InputStreamProvider\n  com.sun.jersey.core.impl.provider.entity.DataSourceProvider\n  com.sun.jersey.core.impl.provider.entity.XMLJAXBElementProvider$General\n  com.sun.jersey.core.impl.provider.entity.ReaderProvider\n  com.sun.jersey.core.impl.provider.entity.DocumentProvider\n  com.sun.jersey.core.impl.provider.entity.SourceProvider$StreamSourceReader\n  com.sun.jersey.core.impl.provider.entity.SourceProvider$SAXSourceReader\n  com.sun.jersey.core.impl.provider.entity.SourceProvider$DOMSourceReader\n  com.fasterxml.jackson.jaxrs.json.JacksonJsonProvider\n  com.sun.jersey.core.impl.provider.entity.XMLRootElementProvider$General\n  com.sun.jersey.core.impl.provider.entity.XMLListElementProvider$General\n  com.sun.jersey.core.impl.provider.entity.XMLRootObjectProvider$General\n  com.sun.jersey.core.impl.provider.entity.EntityHolderReader\ntext/plain ->\n  com.sun.jersey.core.impl.provider.entity.StringProvider\n  com.sun.jersey.core.impl.provider.entity.ReaderProvider\n"}
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user' '-H' 'Content-Type: text/plain' '-H' 'Accept: application/json' '-d' '{"username":"qa_m26_415_7400"}'
+HTTP/1.1 415 Unsupported Media Type
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":415,"type":"unknown","message":"com.sun.jersey.api.MessageException: A message body reader for Java class io.swagger.sample.model.User, and Java type class io.swagger.sample.model.User, and MIME media type text/plain was not found.\nThe registered message body readers compatible with the MIME media type are:\n*/* ->\n  com.sun.jersey.core.impl.provider.entity.FormProvider\n  com.sun.jersey.core.impl.provider.entity.StringProvider\n  com.sun.jersey.core.impl.provider.entity.ByteArrayProvider\n  com.sun.jersey.core.impl.provider.entity.FileProvider\n  com.sun.jersey.core.impl.provider.entity.InputStreamProvider\n  com.sun.jersey.core.impl.provider.entity.DataSourceProvider\n  com.sun.jersey.core.impl.provider.entity.XMLJAXBElementProvider$General\n  com.sun.jersey.core.impl.provider.entity.ReaderProvider\n  com.sun.jersey.core.impl.provider.entity.DocumentProvider\n  com.sun.jersey.core.impl.provider.entity.SourceProvider$StreamSourceReader\n  com.sun.jersey.core.impl.provider.entity.SourceProvider$SAXSourceReader\n  com.sun.jersey.core.impl.provider.entity.SourceProvider$DOMSourceReader\n  com.fasterxml.jackson.jaxrs.json.JacksonJsonProvider\n  com.sun.jersey.core.impl.provider.entity.XMLRootElementProvider$General\n  com.sun.jersey.core.impl.provider.entity.XMLListElementProvider$General\n  com.sun.jersey.core.impl.provider.entity.XMLRootObjectProvider$General\n  com.sun.jersey.core.impl.provider.entity.EntityHolderReader\ntext/plain ->\n  com.sun.jersey.core.impl.provider.entity.StringProvider\n  com.sun.jersey.core.impl.provider.entity.ReaderProvider\n"}
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user/createWithArray' '-H' 'Content-Type: text/plain' '-H' 'Accept: application/json' '-d' '[{"username":"qa_m26_415_7400"}]'
+HTTP/1.1 415 Unsupported Media Type
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":415,"type":"unknown","message":"com.sun.jersey.api.MessageException: A message body reader for Java class [Lio.swagger.sample.model.User;, and Java type class [Lio.swagger.sample.model.User;, and MIME media type text/plain was not found.\nThe registered message body readers compatible with the MIME media type are:\n*/* ->\n  com.sun.jersey.core.impl.provider.entity.FormProvider\n  com.sun.jersey.core.impl.provider.entity.StringProvider\n  com.sun.jersey.core.impl.provider.entity.ByteArrayProvider\n  com.sun.jersey.core.impl.provider.entity.FileProvider\n  com.sun.jersey.core.impl.provider.entity.InputStreamProvider\n  com.sun.jersey.core.impl.provider.entity.DataSourceProvider\n  com.sun.jersey.core.impl.provider.entity.XMLJAXBElementProvider$General\n  com.sun.jersey.core.impl.provider.entity.ReaderProvider\n  com.sun.jersey.core.impl.provider.entity.DocumentProvider\n  com.sun.jersey.core.impl.provider.entity.SourceProvider$StreamSourceReader\n  com.sun.jersey.core.impl.provider.entity.SourceProvider$SAXSourceReader\n  com.sun.jersey.core.impl.provider.entity.SourceProvider$DOMSourceReader\n  com.fasterxml.jackson.jaxrs.json.JacksonJsonProvider\n  com.sun.jersey.core.impl.provider.entity.XMLRootElementProvider$General\n  com.sun.jersey.core.impl.provider.entity.XMLListElementProvider$General\n  com.sun.jersey.core.impl.provider.entity.XMLRootObjectProvider$General\n  com.sun.jersey.core.impl.provider.entity.EntityHolderReader\ntext/plain ->\n  com.sun.jersey.core.impl.provider.entity.StringProvider\n  com.sun.jersey.core.impl.provider.entity.ReaderProvider\n"}
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user/createWithList' '-H' 'Content-Type: text/plain' '-H' 'Accept: application/json' '-d' '[{"username":"qa_m26_415_7400"}]'
+HTTP/1.1 415 Unsupported Media Type
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":415,"type":"unknown","message":"com.sun.jersey.api.MessageException: A message body reader for Java class java.util.List, and Java type java.util.List<io.swagger.sample.model.User>, and MIME media type text/plain was not found.\nThe registered message body readers compatible with the MIME media type are:\n*/* ->\n  com.sun.jersey.core.impl.provider.entity.FormProvider\n  com.sun.jersey.core.impl.provider.entity.StringProvider\n  com.sun.jersey.core.impl.provider.entity.ByteArrayProvider\n  com.sun.jersey.core.impl.provider.entity.FileProvider\n  com.sun.jersey.core.impl.provider.entity.InputStreamProvider\n  com.sun.jersey.core.impl.provider.entity.DataSourceProvider\n  com.sun.jersey.core.impl.provider.entity.XMLJAXBElementProvider$General\n  com.sun.jersey.core.impl.provider.entity.ReaderProvider\n  com.sun.jersey.core.impl.provider.entity.DocumentProvider\n  com.sun.jersey.core.impl.provider.entity.SourceProvider$StreamSourceReader\n  com.sun.jersey.core.impl.provider.entity.SourceProvider$SAXSourceReader\n  com.sun.jersey.core.impl.provider.entity.SourceProvider$DOMSourceReader\n  com.fasterxml.jackson.jaxrs.json.JacksonJsonProvider\n  com.sun.jersey.core.impl.provider.entity.XMLRootElementProvider$General\n  com.sun.jersey.core.impl.provider.entity.XMLListElementProvider$General\n  com.sun.jersey.core.impl.provider.entity.XMLRootObjectProvider$General\n  com.sun.jersey.core.impl.provider.entity.EntityHolderReader\ntext/plain ->\n  com.sun.jersey.core.impl.provider.entity.StringProvider\n  com.sun.jersey.core.impl.provider.entity.ReaderProvider\n"}
+
+$ curl -s -i '-X' 'PUT' 'http://localhost:8080/api/user/qa_m26_415_7400' '-H' 'Content-Type: text/plain' '-H' 'Accept: application/json' '-d' '{"username":"qa_m26_415_7400"}'
+HTTP/1.1 415 Unsupported Media Type
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":415,"type":"unknown","message":"com.sun.jersey.api.MessageException: A message body reader for Java class io.swagger.sample.model.User, and Java type class io.swagger.sample.model.User, and MIME media type text/plain was not found.\nThe registered message body readers compatible with the MIME media type are:\n*/* ->\n  com.sun.jersey.core.impl.provider.entity.FormProvider\n  com.sun.jersey.core.impl.provider.entity.StringProvider\n  com.sun.jersey.core.impl.provider.entity.ByteArrayProvider\n  com.sun.jersey.core.impl.provider.entity.FileProvider\n  com.sun.jersey.core.impl.provider.entity.InputStreamProvider\n  com.sun.jersey.core.impl.provider.entity.DataSourceProvider\n  com.sun.jersey.core.impl.provider.entity.XMLJAXBElementProvider$General\n  com.sun.jersey.core.impl.provider.entity.ReaderProvider\n  com.sun.jersey.core.impl.provider.entity.DocumentProvider\n  com.sun.jersey.core.impl.provider.entity.SourceProvider$StreamSourceReader\n  com.sun.jersey.core.impl.provider.entity.SourceProvider$SAXSourceReader\n  com.sun.jersey.core.impl.provider.entity.SourceProvider$DOMSourceReader\n  com.fasterxml.jackson.jaxrs.json.JacksonJsonProvider\n  com.sun.jersey.core.impl.provider.entity.XMLRootElementProvider$General\n  com.sun.jersey.core.impl.provider.entity.XMLListElementProvider$General\n  com.sun.jersey.core.impl.provider.entity.XMLRootObjectProvider$General\n  com.sun.jersey.core.impl.provider.entity.EntityHolderReader\ntext/plain ->\n  com.sun.jersey.core.impl.provider.entity.StringProvider\n  com.sun.jersey.core.impl.provider.entity.ReaderProvider\n"}
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet/73061569318165' '-H' 'Content-Type: text/plain' '-H' 'Accept: application/json' '-d' 'name=qa_m26_415b'
+HTTP/1.1 415 Unsupported Media Type
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":415,"type":"unknown"}
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/pet/73061569318165/uploadImage' '-H' 'Content-Type: text/plain' '-H' 'Accept: application/json' '-d' 'hello'
+HTTP/1.1 415 Unsupported Media Type
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":415,"type":"unknown"}
+
+# Accept: application/xml variant of one 415 (the body follows Accept)
+$ curl -s -i '-X' 'PUT' 'http://localhost:8080/api/pet' '-H' 'Content-Type: text/plain' '-H' 'Accept: application/xml' '-d' '{}'
+HTTP/1.1 415 Unsupported Media Type
+Content-Type: application/xml
+Content-Length: 102
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><apiResponse><type>unknown</type></apiResponse>
+
+# Cleanup
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/user/qa_m26_415_7400'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"qa_m26_415_7400"}
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:8080/api/pet/73061569318165'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"73061569318165"}
+
+$ curl -s -i 'http://localhost:8080/api/user/qa_m26_415_7400'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":1,"type":"error","message":"User not found"}
+
