@@ -1,5 +1,8 @@
 ENV ?= local
-WORKERS ?= 4
+# One xdist worker by default: the local Petstore answers 500 on collection reads while other workers write
+# (DEV-27, https://github.com/IlyaSilantyev/petstore-api-tests/issues/35). Parallel runs return once each worker
+# gets its own container. Tests stay parallel-safe; override with e.g. `WORKERS=4 make smoke`.
+WORKERS ?= 1
 PYTEST = uv run pytest --env $(ENV) -n $(WORKERS) --alluredir=allure-results --junitxml=reports/junit.xml
 
 .PHONY: install verify lint typecheck unit models up down smoke regression contract coverage clean

@@ -16,6 +16,13 @@ It applies three marks:
   the test instead of being counted as the known issue;
 - an Allure ``issue`` link to the ticket.
 
+``deviation_link("DEV-01")`` is the link-only variant: just the Allure ``issue`` link, with no marker and
+no xfail. Use it where a DEV "Test impact" line says to assert the real behaviour and link the ticket (for
+example the undocumented 200 of POST /pet, DEV-01)::
+
+    @deviation_link("DEV-01")
+    def test_create_pet_with_required_fields(...): ...
+
 DEV-ID → title and ticket come from the summary table in ``docs/known-deviations.md``. An unknown DEV-ID
 raises :class:`UnknownDeviationError` when the decorator is evaluated, i.e. at collection time.
 """
@@ -75,22 +82,42 @@ def known_issue(dev_id: str, *, path: Path = DEVIATIONS_PATH) -> KnownIssue:
 
     Raises :class:`UnknownDeviationError` if the DEV-ID is not in the summary table.
     """
-    deviation = load_deviations(path).get(dev_id)
-    if deviation is None:
-        raise UnknownDeviationError(
-            f"{dev_id!r} is not in the summary table of {path.name}; add the deviation there first (rule 7)"
-        )
+    deviation = _lookup(dev_id, path)
     reason = f"{deviation.dev_id}: {deviation.title} ({deviation.ticket_url})"
     return KnownIssue(
         deviation,
         (
             pytest.mark.known_issue(deviation.dev_id),
             pytest.mark.xfail(reason=reason, strict=True, raises=AssertionError),
-            getattr(pytest.mark, ALLURE_LINK_MARK)(
-                deviation.ticket_url, link_type="issue", name=f"{deviation.dev_id} {deviation.ticket_name}"
-            ),
+            _issue_link(deviation),
         ),
     )
+
+
+def deviation_link(dev_id: str, *, path: Path = DEVIATIONS_PATH) -> pytest.MarkDecorator:
+    """Only an Allure ``issue`` link to ``dev_id``'s ticket: no ``known_issue`` marker and no xfail.
+
+    For a passing test that touches a deviation whose "Test impact" line says "link, not known_issue".
+    Works as a test decorator and in ``pytest.param(..., marks=...)``.
+    Raises :class:`UnknownDeviationError` if the DEV-ID is not in the summary table.
+    """
+    return _issue_link(_lookup(dev_id, path))
+
+
+def _lookup(dev_id: str, path: Path) -> Deviation:
+    deviation = load_deviations(path).get(dev_id)
+    if deviation is None:
+        raise UnknownDeviationError(
+            f"{dev_id!r} is not in the summary table of {path.name}; add the deviation there first (rule 7)"
+        )
+    return deviation
+
+
+def _issue_link(deviation: Deviation) -> pytest.MarkDecorator:
+    mark: pytest.MarkDecorator = getattr(pytest.mark, ALLURE_LINK_MARK)(
+        deviation.ticket_url, link_type="issue", name=f"{deviation.dev_id} {deviation.ticket_name}"
+    )
+    return mark
 
 
 @functools.cache
