@@ -6,11 +6,13 @@
   (on ``public``, also wait until a GET returns it).
 - Coverage (M2.4): ``coverage_recorder`` (session, one per worker) is registered on ``api`` and writes
   ``reports/coverage/raw-<worker>.jsonl`` at session end; an autouse fixture tags each call with the test's
-  node ID and ``allure.id``. The controller empties ``reports/coverage/`` at session start.
+  node ID and ``allure.id``; ``cleanup`` teardown deletes are tagged as cleanup (excluded from the metrics).
+  The controller empties ``reports/coverage/`` at session start.
   ``PETSTORE_COVERAGE=0`` turns all of it off. ``make coverage`` builds the report.
 """
 
 from collections.abc import Iterator
+from contextlib import nullcontext
 
 import pytest
 
@@ -52,7 +54,8 @@ def run_id() -> str:
 
 @pytest.fixture(scope="session")
 def coverage_recorder(pytestconfig: pytest.Config) -> Iterator[CoverageRecorder | None]:
-    """This worker's recorder (``None`` if ``PETSTORE_COVERAGE=0``); writes its raw file at session end."""
+    """This worker's recorder (``None`` if ``PETSTORE_COVERAGE=0``); writes its raw file at session end
+    (nothing when it recorded no calls)."""
     if not recording_enabled():
         yield None
         return
@@ -84,12 +87,14 @@ def api(settings: Settings, coverage_recorder: CoverageRecorder | None) -> Itera
 
 
 @pytest.fixture
-def cleanup(api: PetstoreClient) -> Iterator[CleanupRegistry]:
+def cleanup(api: PetstoreClient, coverage_recorder: CoverageRecorder | None) -> Iterator[CleanupRegistry]:
     """``register_pet(id)``, ``register_order(id)``, ``register_user(username)``: deleted after the test,
-    pass or fail. Failures become one ``CleanupWarning`` and never change the test's result."""
+    pass or fail. Failures become one ``CleanupWarning`` and never change the test's result.
+    The deletes are recorded as cleanup calls and do not count for coverage."""
     registry = CleanupRegistry.for_client(api)
     yield registry
-    registry.close()
+    with coverage_recorder.cleanup_phase() if coverage_recorder is not None else nullcontext():
+        registry.close()
 
 
 @pytest.fixture

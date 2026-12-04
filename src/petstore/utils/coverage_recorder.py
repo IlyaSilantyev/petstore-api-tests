@@ -4,9 +4,12 @@
   per operation call, on the final response. It carries parameter **names** grouped by location, never values.
 - :class:`CoverageRecorder` is such a callback. It adds the current pytest node ID and ``allure.id`` to every
   record and writes them, one JSON object per line, to ``reports/coverage/raw-<worker>.jsonl`` at session end.
-- xdist: every worker writes its own file (``raw-gw0.jsonl``, ...; ``raw-main.jsonl`` without xdist). Only the
-  controller (or a non-xdist run) empties the directory at session start (:func:`reset_output_dir`); workers
-  never delete anything.
+  Calls made inside :meth:`CoverageRecorder.cleanup_phase` (the ``cleanup`` fixture's teardown) are tagged
+  ``cleanup=True``; the report leaves them out of every metric.
+- xdist: every worker that recorded something writes its own file (``raw-gw0.jsonl``, ...;
+  ``raw-main.jsonl`` without xdist); a worker with no records writes nothing. Only the controller (or a
+  non-xdist run) empties the directory at session start (:func:`reset_output_dir`); workers never delete
+  anything.
 - ``PETSTORE_COVERAGE=0`` turns recording off (:func:`recording_enabled`).
 
 ``scripts/coverage_report.py`` (``make coverage``) turns the raw files into the report.
@@ -16,7 +19,8 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Literal
@@ -105,10 +109,12 @@ class RecordedCall:
     worker: str
     node_id: str | None = None
     allure_id: str | None = None
+    cleanup: bool = False
+    """Made by the ``cleanup`` fixture's teardown (``CleanupRegistry``); excluded from all metrics."""
 
     def to_json(self) -> dict[str, Any]:
-        """The raw-file object: ``method``, ``path``, ``operation_id``, ``status``, ``params``, the test and
-        the worker."""
+        """The raw-file object: ``method``, ``path``, ``operation_id``, ``status``, ``params``, the test,
+        the worker and ``cleanup``."""
         return {
             "method": self.call.method,
             "path": self.call.path_template,
@@ -118,11 +124,12 @@ class RecordedCall:
             "node_id": self.node_id,
             "allure_id": self.allure_id,
             "worker": self.worker,
+            "cleanup": self.cleanup,
         }
 
     @classmethod
     def from_json(cls, data: Mapping[str, Any]) -> RecordedCall:
-        """Parse one raw-file object (the inverse of :meth:`to_json`)."""
+        """Parse one raw-file object (the inverse of :meth:`to_json`; ``cleanup`` defaults to ``False``)."""
         params: Mapping[str, list[str]] = data.get("params") or {}
         call = CallRecord(
             method=str(data["method"]).upper(),
@@ -135,7 +142,13 @@ class RecordedCall:
             form_data=tuple(params.get("formData", ())),
             body=tuple(params.get("body", ())),
         )
-        return cls(call, str(data.get("worker") or "main"), data.get("node_id"), data.get("allure_id"))
+        return cls(
+            call,
+            str(data.get("worker") or "main"),
+            data.get("node_id"),
+            data.get("allure_id"),
+            bool(data.get("cleanup", False)),
+        )
 
 
 @dataclass
@@ -143,16 +156,28 @@ class CoverageRecorder:
     """A response callback that remembers each call with the test that made it.
 
     Register it on the client (``api.response_callbacks.append(recorder)``), set the test with
-    :meth:`start_test` / :meth:`end_test`, and call :meth:`write` at session end.
+    :meth:`start_test` / :meth:`end_test`, wrap teardown deletes in :meth:`cleanup_phase`, and call
+    :meth:`write` at session end.
     """
 
     worker: str = "main"
     records: list[RecordedCall] = field(default_factory=list)
     node_id: str | None = None
     allure_id: str | None = None
+    in_cleanup: bool = False
+    """``True`` inside :meth:`cleanup_phase`: new records are tagged ``cleanup``."""
 
     def __call__(self, call: CallRecord) -> None:
-        self.records.append(RecordedCall(call, self.worker, self.node_id, self.allure_id))
+        self.records.append(RecordedCall(call, self.worker, self.node_id, self.allure_id, self.in_cleanup))
+
+    @contextmanager
+    def cleanup_phase(self) -> Iterator[None]:
+        """Tag every call made inside the block as cleanup (still attributed to the current test)."""
+        previous, self.in_cleanup = self.in_cleanup, True
+        try:
+            yield
+        finally:
+            self.in_cleanup = previous
 
     def start_test(self, node_id: str, allure_id: str | None = None) -> None:
         """Attribute the next calls (including fixture setup and cleanup) to this test."""
@@ -161,15 +186,18 @@ class CoverageRecorder:
     def end_test(self) -> None:
         """Calls outside a test (session fixtures) are recorded without a node ID."""
         self.node_id = self.allure_id = None
+        self.in_cleanup = False
 
     @property
     def path(self) -> Path:
         """This worker's file name inside the output directory."""
         return Path(f"{RAW_PREFIX}{self.worker}{RAW_SUFFIX}")
 
-    def write(self, directory: Path | None = None) -> Path:
+    def write(self, directory: Path | None = None) -> Path | None:
         """Write ``raw-<worker>.jsonl`` into ``directory`` (default :func:`output_dir`), one object per line,
-        also when there are no records. Never deletes other files."""
+        and return its path. Without records nothing is written (``None``). Never deletes other files."""
+        if not self.records:
+            return None
         directory = output_dir() if directory is None else directory
         directory.mkdir(parents=True, exist_ok=True)
         target = directory / self.path
@@ -231,12 +259,14 @@ def allure_id_of(item: object) -> str | None:
 
 
 def read_raw_files(directory: Path) -> tuple[list[Path], list[RecordedCall]]:
-    """Every ``raw-*.jsonl`` in ``directory`` (sorted) and their records; blank lines are skipped."""
-    files = sorted(directory.glob(f"{RAW_PREFIX}*{RAW_SUFFIX}")) if directory.is_dir() else []
-    records = [
-        RecordedCall.from_json(json.loads(line))
-        for path in files
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
+    """The ``raw-*.jsonl`` files in ``directory`` that hold records (sorted) and those records. Blank lines
+    and empty files (e.g. from runs before empty files were skipped) are ignored silently."""
+    candidates = sorted(directory.glob(f"{RAW_PREFIX}*{RAW_SUFFIX}")) if directory.is_dir() else []
+    files: list[Path] = []
+    records: list[RecordedCall] = []
+    for path in candidates:
+        lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        if lines:
+            files.append(path)
+            records.extend(RecordedCall.from_json(json.loads(line)) for line in lines)
     return files, records

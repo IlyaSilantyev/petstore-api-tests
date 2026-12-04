@@ -1,4 +1,8 @@
-"""Coverage report (brief M2.4 section 2): metrics from synthetic raw records on the real spec, HTML, CLI."""
+"""Coverage report (brief M2.4 section 2): metrics from synthetic raw records on the real spec, HTML, CLI.
+
+Includes the five G2 pre-review decisions: ``default``-only statuses are not undocumented (1), cleanup calls
+are excluded (2), the gate denominator is 36 with 34 as information (3), security headers are not
+parameters (4), empty raw files are skipped (5); plus the target / enforced wording."""
 
 from __future__ import annotations
 
@@ -20,12 +24,14 @@ from petstore.utils.coverage_report import (
     SPEC_PATH,
     UNREACHABLE,
     CoverageReport,
+    Thresholds,
     build_report,
     load_spec,
     main,
     render_html,
     render_summary,
     spec_operations,
+    target_count,
 )
 
 pytestmark = pytest.mark.unit
@@ -45,10 +51,11 @@ def rec(
     node: str = "tests/x.py::test_a",
     allure_id: str | None = None,
     worker: str = "gw0",
+    cleanup: bool = False,
     **params: tuple[str, ...],
 ) -> RecordedCall:
     call = CallRecord(method, template, OP_IDS.get((method, template), "unknownOp"), status, **params)
-    return RecordedCall(call, worker, node, allure_id)
+    return RecordedCall(call, worker, node, allure_id, cleanup)
 
 
 def full_records(*, skip: AbstractSet[tuple[str, str, str]] = frozenset()) -> list[RecordedCall]:
@@ -63,8 +70,8 @@ def full_records(*, skip: AbstractSet[tuple[str, str, str]] = frozenset()) -> li
     return records
 
 
-def report_of(records: list[RecordedCall]) -> CoverageReport:
-    return build_report(records, SPEC)
+def report_of(records: list[RecordedCall], thresholds: Thresholds | None = None) -> CoverageReport:
+    return build_report(records, SPEC, thresholds=thresholds or Thresholds())
 
 
 def response(report: CoverageReport, method: str, path: str, status: str) -> Any:
@@ -102,13 +109,8 @@ def test_every_pair_covered() -> None:
     assert report.operations_gate_passed
     assert report.responses_gate_passed
     assert all(row.calls == 1 for row in report.responses)
-    # 200 on the four default-only operations is accepted by DEV-08 rows
-    assert {(u.operation_id, u.verdict, u.covers_default) for u in report.undocumented} == {
-        ("createUser", "accepted (DEV-08)", True),
-        ("createUsersWithArrayInput", "accepted (DEV-08)", True),
-        ("createUsersWithListInput", "accepted (DEV-08)", True),
-        ("logoutUser", "accepted (DEV-08)", True),
-    }
+    # 200 on the four default-only operations covers default and is not undocumented (G2 decision 1)
+    assert report.undocumented == ()
 
 
 def test_an_operation_counts_whatever_the_status() -> None:
@@ -167,7 +169,8 @@ def test_undocumented_accepted_vs_unexpected() -> None:
             rec("POST", "/pet/{petId}", 404),  # DEV-03 row
             rec("GET", "/pet/{petId}", 500),  # no row: 5xx stay failures
             rec("POST", "/store/order", 415),  # no row
-            rec("POST", "/user/createWithArray", 404),  # covers default, but no row
+            rec("POST", "/user/createWithArray", 404),  # covers default: not listed
+            rec("POST", "/user", 200),  # covers default: not listed (DEV-08 row not needed)
             rec("GET", "/pet/{petId}", 404),  # documented: not listed
             rec("GET", "/not/in/spec", 200),  # unknown operation
         ]
@@ -180,7 +183,6 @@ def test_undocumented_accepted_vs_unexpected() -> None:
         ("POST", "/pet/{petId}", 404),
         ("GET", "/pet/{petId}", 500),
         ("POST", "/store/order", 415),
-        ("POST", "/user/createWithArray", 404),
         ("GET", "/not/in/spec", 200),
     }
     assert rows[("POST", "/pet", 200)].verdict == "accepted (DEV-01)"
@@ -191,12 +193,63 @@ def test_undocumented_accepted_vs_unexpected() -> None:
     assert rows[("POST", "/pet/{petId}", 404)].verdict == "accepted (DEV-03)"
     for key in [("GET", "/pet/{petId}", 500), ("POST", "/store/order", 415), ("GET", "/not/in/spec", 200)]:
         assert rows[key].verdict == "unexpected"
-    assert rows[("POST", "/user/createWithArray", 404)].verdict == "unexpected"
-    assert rows[("POST", "/user/createWithArray", 404)].covers_default
-    assert not rows[("POST", "/pet", 200)].covers_default
     assert rows[("GET", "/not/in/spec", 200)].operation_id == "unknownOp"
-    assert (report.accepted_count, report.unexpected_count) == (4, 4)
-    assert report.operations_covered == 6  # the unknown path is not a spec operation
+    assert (report.accepted_count, report.unexpected_count) == (4, 3)
+    assert response(report, "POST", "/user/createWithArray", "default").covered
+    assert response(report, "POST", "/user", "default").covered
+    assert report.operations_covered == 7  # the unknown path is not a spec operation
+
+
+def test_default_only_statuses_are_never_undocumented() -> None:
+    """G2 decision 1: on an operation with ``default`` every status is documented."""
+    records = [
+        rec(method, path, status)
+        for method, path in [
+            ("POST", "/user"),
+            ("POST", "/user/createWithArray"),
+            ("POST", "/user/createWithList"),
+            ("GET", "/user/logout"),
+        ]
+        for status in (200, 404, 500)
+    ]
+    report = report_of(records)
+    assert report.undocumented == ()
+    assert (report.accepted_count, report.unexpected_count) == (0, 0)
+    assert all(response(report, r.call.method, r.call.path_template, "default").covered for r in records)
+    assert (
+        "createUser"
+        not in render_html(report).split("Undocumented responses observed</h2>")[1].split("<h2>")[0]
+    )
+    assert "counts for default" not in render_html(report)
+
+
+def test_cleanup_calls_are_excluded_from_every_metric() -> None:
+    """G2 decision 2: teardown deletes never count (operations, responses, parameters, undocumented)."""
+    cleanup = [
+        rec("DELETE", "/pet/{petId}", 200, cleanup=True, path=("petId",), header=("api_key",)),
+        rec("DELETE", "/pet/{petId}", 404, cleanup=True, path=("petId",)),
+        rec("DELETE", "/user/{username}", 200, cleanup=True, path=("username",)),
+        rec("DELETE", "/store/order/{orderId}", 500, cleanup=True, path=("orderId",)),
+        rec("GET", "/not/in/spec", 200, cleanup=True),
+    ]
+    only_cleanup = report_of(cleanup)
+    assert only_cleanup.operations_covered == 0
+    assert only_cleanup.responses_covered == 0
+    assert only_cleanup.parameters_covered == 0
+    assert only_cleanup.undocumented == ()
+    assert all(p.extra == () for p in only_cleanup.parameters)
+    assert (only_cleanup.record_count, only_cleanup.cleanup_count) == (0, 5)
+
+    mixed = report_of([*cleanup, rec("DELETE", "/pet/{petId}", 404, path=("petId",))])
+    row = response(mixed, "DELETE", "/pet/{petId}", "404")
+    assert (row.calls, row.covered) == (1, True)
+    assert dict((op.operation_id, calls) for op, calls in mixed.operations)["deletePet"] == 1
+    params = {p.operation_id: p for p in mixed.parameters}["deletePet"].params
+    assert params == (("header", "api_key", False), ("path", "petId", True))
+    assert (mixed.record_count, mixed.cleanup_count) == (1, 5)
+    assert mixed.to_json()["cleanup_records_excluded"] == 5
+    assert "(5 cleanup calls excluded)" in render_summary(mixed)
+    assert "5 cleanup calls (teardown deletes) excluded from every metric" in render_html(mixed)
 
 
 def test_parameter_coverage() -> None:
@@ -213,7 +266,7 @@ def test_parameter_coverage() -> None:
     )
     rows = {p.operation_id: p for p in report.parameters}
     assert rows["getPetById"].params == (("path", "petId", True),)
-    assert rows["getPetById"].extra == (("header", "api_key"),)  # security header, not a spec parameter
+    assert rows["getPetById"].extra == ()  # the security header is neither a parameter nor unknown
     assert rows["deletePet"].params == (("header", "api_key", False), ("path", "petId", True))
     assert rows["uploadFile"].covered == 2
     assert rows["updatePetWithForm"].covered == 3  # names collected across calls
@@ -222,6 +275,33 @@ def test_parameter_coverage() -> None:
     assert rows["getInventory"].params == ()
     assert rows["getInventory"].calls == 0
     assert (report.parameters_covered, report.parameters_total) == (9, 25)
+
+
+def test_security_header_is_a_parameter_only_where_the_spec_lists_it() -> None:
+    """G2 decision 4: ``api_key`` counts on deletePet (header parameter), not on getPetById/getInventory."""
+    security = {op.operation_id: op.security_headers for op in OPERATIONS}
+    assert security["getPetById"] == security["getInventory"] == frozenset({"api_key"})
+    assert security["deletePet"] == frozenset()  # petstore_auth (oauth2) only
+
+    secured = report_of(
+        [
+            rec("GET", "/pet/{petId}", 200, path=("petId",), header=("api_key",)),
+            rec("GET", "/store/inventory", 200, header=("API_KEY",)),  # header names are case-insensitive
+            rec("GET", "/pet/findByStatus", 200, query=("status",), header=("api_key", "X-Other")),
+        ]
+    )
+    rows = {p.operation_id: p for p in secured.parameters}
+    assert rows["getPetById"].extra == rows["getInventory"].extra == ()
+    assert secured.parameters_covered == 2  # petId and status; api_key never counts there
+    # findByStatus does not use the api_key scheme: a header sent there is an unknown parameter
+    assert rows["findPetsByStatus"].extra == (("header", "X-Other"), ("header", "api_key"))
+    assert rows["deletePet"].params[0] == ("header", "api_key", False)
+
+    deleted = report_of([rec("DELETE", "/pet/{petId}", 200, path=("petId",), header=("api_key",))])
+    row = {p.operation_id: p for p in deleted.parameters}["deletePet"]
+    assert row.params == (("header", "api_key", True), ("path", "petId", True))
+    assert row.extra == ()
+    assert deleted.parameters_covered == 2
 
 
 def test_hits_prefer_allure_id_then_node_id() -> None:
@@ -292,17 +372,74 @@ def test_json_and_summary() -> None:
     data = report.to_json()
     assert data["summary"]["operations"] == {"covered": 20, "total": 20, "percent": 100.0}
     assert data["summary"]["responses"] == {"covered": 34, "total": 36, "percent": 94.4}
-    assert data["summary"]["responses_reachable"] == {"covered": 34, "total": 34, "percent": 100.0}
-    assert data["summary"]["undocumented"] == {"accepted": 4, "unexpected": 1}
-    assert data["summary"]["gates"]["responses"] == {"percent": 90.0, "passed": True}
+    assert data["summary"]["responses_reachable"] == {
+        "covered": 34,
+        "total": 34,
+        "percent": 100.0,
+        "gated": False,
+    }
+    assert data["summary"]["undocumented"] == {"accepted": 0, "unexpected": 1}
+    assert data["summary"]["gates"]["responses"] == {
+        "target_percent": 90.0,
+        "target_covered": 33,
+        "total": 36,
+        "meets_target": True,
+        "enforced": False,
+        "threshold": 0.0,
+        "passed": True,
+    }
     assert len(data["responses"]) == 36
     assert json.loads(json.dumps(data)) == data
     summary = render_summary(report)
-    assert "| Operations | 20/20 (100.0%) | 100% pass |" in summary
-    assert "| Documented responses | 34/36 (94.4%) | 90% pass |" in summary
-    assert "| Reachable responses (without DEV-26) | 34/34 (100.0%) | - |" in summary
+    assert "| Operations | 20/20 (100.0%) | 100% (20/20) | meets target | no (threshold 0) |" in summary
+    assert (
+        "| Documented responses (gate denominator: all 36) | 34/36 (94.4%) | 90% (33/36) | meets target "
+        "| no (threshold 0) |"
+    ) in summary
+    assert (
+        "| Reachable responses (without DEV-26) | 34/34 (100.0%) | information only | - | no (never gated) |"
+    ) in summary
     assert "Unexpected undocumented responses: `GET /pet/{petId} 500`" in summary
     assert "Uncovered documented responses" not in summary  # DEV-26 rows are not listed as gaps
+
+
+def test_target_count() -> None:
+    assert target_count(90, 36) == 33
+    assert target_count(100, 20) == 20
+    assert target_count(90, 34) == 31
+    assert target_count(0, 36) == 0
+
+
+def test_gate_wording_without_and_with_enforced_thresholds() -> None:
+    """G2 decision 3 and the wording fix: targets are information, only CLI thresholds are enforced."""
+    low = [rec("GET", "/store/inventory", 200)]
+    info = render_summary(report_of(low))
+    assert "FAIL" not in info
+    assert "| Operations | 1/20 (5.0%) | 100% (20/20) | below target | no (threshold 0) |" in info
+    assert "| 1/36 (2.8%) | 90% (33/36) | below target | no (threshold 0) |" in info
+    assert "gated on all 36 (33/36 = 90%); the reachable 34 (without DEV-26) is information only" in info
+    html = render_html(report_of(low))
+    assert "FAIL" not in html
+    assert "gate denominator: all 36" in html
+    assert '<span class="below">below target</span>' in html
+    assert "no (never gated)" in html
+
+    enforced = report_of(low, Thresholds(operations=100, responses=90))
+    summary = render_summary(enforced)
+    assert "| below target | **yes (threshold 100%): FAIL (exit 1)** |" in summary
+    assert "| below target | **yes (threshold 90%): FAIL (exit 1)** |" in summary
+    assert enforced.threshold_failures == ["operations 5.0% < 100%", "documented responses 2.8% < 90%"]
+    assert '<span class="fail">yes (threshold 90%): FAIL (exit 1)</span>' in render_html(enforced)
+
+    passing = report_of(full_records(skip=DEV26), Thresholds(operations=100, responses=90))
+    summary = render_summary(passing)
+    assert "| meets target | yes (threshold 100%): pass |" in summary
+    assert "| meets target | yes (threshold 90%): pass |" in summary
+    assert passing.threshold_failures == []
+    gates = passing.to_json()["summary"]["gates"]
+    assert gates["responses"]["enforced"]
+    assert gates["responses"]["passed"]
+    assert gates["responses"]["total"] == 36  # never the reachable 34
 
 
 # CLI and exit codes
@@ -319,8 +456,30 @@ def test_exit_2_without_raw_files(tmp_path: Path, capsys: pytest.CaptureFixture[
     assert "no raw records" in capsys.readouterr().err
     tmp_path.joinpath("raw-gw0.jsonl").write_text("")
     assert main(["--input-dir", str(tmp_path)]) == EXIT_NO_RECORDS
-    assert "file(s) are empty" in capsys.readouterr().err
+    assert "no raw records" in capsys.readouterr().err
     assert not (tmp_path / "index.html").exists()
+
+
+def test_empty_raw_files_next_to_records_are_skipped_silently(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """G2 decision 5: exit 2 only without any record; empty files (older runs) are ignored."""
+    tmp_path.joinpath("raw-gw0.jsonl").write_text("")
+    tmp_path.joinpath("raw-gw2.jsonl").write_text("\n")
+    write_raw(tmp_path, [rec("GET", "/store/inventory", 200)], "gw1")
+    assert main(["--input-dir", str(tmp_path)]) == EXIT_OK
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    data = json.loads((tmp_path / "coverage.json").read_text())
+    assert [Path(f).name for f in data["raw_files"]] == ["raw-gw1.jsonl"]
+
+
+def test_only_cleanup_records_still_write_a_report(tmp_path: Path) -> None:
+    write_raw(tmp_path, [rec("DELETE", "/pet/{petId}", 200, cleanup=True)])
+    assert main(["--input-dir", str(tmp_path)]) == EXIT_OK
+    data = json.loads((tmp_path / "coverage.json").read_text())
+    assert (data["records"], data["cleanup_records_excluded"]) == (0, 1)
+    assert data["summary"]["operations"]["covered"] == 0
 
 
 def test_exit_0_writes_three_outputs_from_all_workers(
@@ -340,8 +499,12 @@ def test_exit_0_writes_three_outputs_from_all_workers(
 def test_exit_1_when_a_threshold_is_missed(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     write_raw(tmp_path, [rec("GET", "/store/inventory", 200)])
     assert main(["--input-dir", str(tmp_path)]) == EXIT_OK  # defaults are 0
+    assert "no (threshold 0)" in (tmp_path / "summary.md").read_text()
+    assert "FAIL" not in (tmp_path / "summary.md").read_text()
+    capsys.readouterr()
     assert main(["--input-dir", str(tmp_path), "--fail-under-operations", "100"]) == EXIT_THRESHOLD
     assert "operations 5.0% < 100%" in capsys.readouterr().err
+    assert "yes (threshold 100%): FAIL (exit 1)" in (tmp_path / "summary.md").read_text()
     assert main(["--input-dir", str(tmp_path), "--fail-under-responses", "90"]) == EXIT_THRESHOLD
     assert "documented responses 2.8% < 90%" in capsys.readouterr().err
     assert (tmp_path / "index.html").exists()  # the report is still written

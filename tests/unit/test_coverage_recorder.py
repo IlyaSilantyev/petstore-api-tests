@@ -1,4 +1,7 @@
-"""Coverage recorder (brief M2.4 section 1): ``CallRecord``, ``CoverageRecorder``, worker files, cleanup."""
+"""Coverage recorder (brief M2.4 section 1): ``CallRecord``, ``CoverageRecorder``, worker files, cleanup.
+
+G2 decisions: teardown deletes are tagged ``cleanup`` (2); a worker without records writes no file and
+empty raw files are skipped when reading (5)."""
 
 from __future__ import annotations
 
@@ -15,6 +18,7 @@ import pytest
 from mock_sut import UNIT_SETTINGS, MockSut
 
 from petstore.client import CallRecord, PetstoreClient
+from petstore.data import CleanupRegistry
 from petstore.models import Pet, User
 from petstore.utils.coverage_recorder import (
     OUTPUT_DIR,
@@ -168,23 +172,101 @@ def test_recorder_attributes_calls_to_the_current_test(tmp_path: Path, sut: Mock
         "node_id": "tests/smoke/test_pet.py::test_get",
         "allure_id": "PET-03",
         "worker": "gw1",
+        "cleanup": False,
     }
     files, records = read_raw_files(tmp_path)
     assert files == [path]
     assert records == recorder.records  # round trip
 
 
+def recorder_with_one_call(worker: str = "main") -> CoverageRecorder:
+    recorder = CoverageRecorder(worker=worker)
+    recorder(CallRecord("GET", "/store/inventory", "getInventory", 200))
+    return recorder
+
+
 def test_each_worker_writes_its_own_file_and_deletes_nothing(tmp_path: Path) -> None:
     (tmp_path / "raw-gw0.jsonl").write_text("")
     (tmp_path / "keep.txt").write_text("x")
-    CoverageRecorder(worker="gw1").write(tmp_path)
-    CoverageRecorder().write(tmp_path)
+    recorder_with_one_call("gw1").write(tmp_path)
+    recorder_with_one_call().write(tmp_path)
     assert sorted(p.name for p in tmp_path.iterdir()) == [
         "keep.txt",
         "raw-gw0.jsonl",
         "raw-gw1.jsonl",
         "raw-main.jsonl",
     ]
+
+
+def test_a_recorder_without_records_writes_nothing(tmp_path: Path) -> None:
+    assert CoverageRecorder(worker="gw0").write(tmp_path / "out") is None
+    assert not (tmp_path / "out").exists()  # not even the directory
+    (tmp_path / "raw-gw1.jsonl").write_text("old")
+    assert CoverageRecorder(worker="gw1").write(tmp_path) is None
+    assert (tmp_path / "raw-gw1.jsonl").read_text() == "old"  # an existing file is left alone
+
+
+# Cleanup tagging
+
+
+def test_cleanup_phase_tags_calls_and_restores(sut: MockSut) -> None:
+    recorder = CoverageRecorder(worker="gw0")
+    with PetstoreClient(
+        UNIT_SETTINGS, transport=httpx.MockTransport(sut), response_callbacks=[recorder]
+    ) as client:
+        recorder.start_test("t.py::test_a", "PET-01")
+        client.pet.get_pet_by_id(1)
+        with recorder.cleanup_phase():
+            client.pet.delete_pet(1)
+            with recorder.cleanup_phase():  # nesting keeps the outer state
+                client.user.delete_user("u")
+            client.store.delete_order(2)
+        client.store.get_inventory()
+    assert [(r.call.operation_id, r.cleanup) for r in recorder.records] == [
+        ("getPetById", False),
+        ("deletePet", True),
+        ("deleteUser", True),
+        ("deleteOrder", True),
+        ("getInventory", False),
+    ]
+    assert {(r.node_id, r.allure_id) for r in recorder.records} == {("t.py::test_a", "PET-01")}
+
+
+def test_cleanup_phase_is_reset_on_error_and_by_end_test() -> None:
+    recorder = CoverageRecorder()
+    with pytest.raises(RuntimeError), recorder.cleanup_phase():
+        raise RuntimeError("delete blew up")
+    assert recorder.in_cleanup is False
+    recorder.in_cleanup = True
+    recorder.end_test()
+    assert recorder.in_cleanup is False
+
+
+def test_cleanup_registry_close_inside_cleanup_phase(sut: MockSut) -> None:
+    recorder = CoverageRecorder()
+    with PetstoreClient(
+        UNIT_SETTINGS, transport=httpx.MockTransport(sut), response_callbacks=[recorder]
+    ) as client:
+        registry = CleanupRegistry.for_client(client)
+        registry.register_pet(7)
+        registry.register_user("qa_x_12345678")
+        client.store.get_inventory()
+        with recorder.cleanup_phase():
+            registry.close()
+    assert [(r.call.operation_id, r.cleanup) for r in recorder.records] == [
+        ("getInventory", False),
+        ("deleteUser", True),
+        ("deletePet", True),
+    ]
+
+
+def test_cleanup_flag_round_trip_and_old_lines() -> None:
+    call = CallRecord("DELETE", "/pet/{petId}", "deletePet", 200, path=("petId",))
+    tagged = RecordedCall(call, "gw0", "t.py::a", None, cleanup=True)
+    assert tagged.to_json()["cleanup"] is True
+    assert RecordedCall.from_json(json.loads(json.dumps(tagged.to_json()))) == tagged
+    old_line = {"method": "GET", "path": "/store/inventory", "status": 200}  # before the flag existed
+    assert RecordedCall.from_json(old_line).cleanup is False
 
 
 def test_worker_id_and_is_worker() -> None:
@@ -232,9 +314,12 @@ def test_allure_id_of_reads_the_allure_label_mark(request: pytest.FixtureRequest
 def test_read_raw_files_missing_dir_and_blank_lines(tmp_path: Path) -> None:
     assert read_raw_files(tmp_path / "missing") == ([], [])
     (tmp_path / "raw-gw0.jsonl").write_text("\n\n")
+    (tmp_path / "raw-gw2.jsonl").write_text("")
+    assert read_raw_files(tmp_path) == ([], [])  # empty files are skipped silently
+    written = recorder_with_one_call("gw1").write(tmp_path)
     files, records = read_raw_files(tmp_path)
-    assert [f.name for f in files] == ["raw-gw0.jsonl"]
-    assert records == []
+    assert files == [written]
+    assert len(records) == 1
 
 
 # The real conftest wiring under xdist (-n 2), in a subprocess, against a temporary output directory
@@ -316,3 +401,67 @@ def test_wired_session_with_recording_off(pytester: pytest.Pytester, monkeypatch
     run_wired_session(pytester, monkeypatch, "-n", "2")
     # nothing written and nothing deleted
     assert sorted(p.name for p in (pytester.path / "cov").iterdir()) == ["index.html", "raw-stale.jsonl"]
+
+
+def test_wired_cleanup_fixture_tags_teardown_deletes(
+    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real ``cleanup`` fixture runs ``CleanupRegistry.close`` inside ``cleanup_phase``, pass or fail."""
+    monkeypatch.delenv("PETSTORE_COVERAGE", raising=False)
+    out = pytester.path / "cov"
+    monkeypatch.setenv("PETSTORE_COVERAGE_DIR", str(out))
+    pytester.makeconftest(ROOT_CONFTEST.read_text())
+    pytester.makepyfile(
+        test_cleanup_tag=textwrap.dedent(
+            """
+            import allure
+            import httpx
+            import pytest
+
+            from petstore.client import PetstoreClient
+
+
+            @pytest.fixture(scope="session")
+            def api(settings, coverage_recorder):
+                transport = httpx.MockTransport(lambda request: httpx.Response(200, json={}))
+                callbacks = [coverage_recorder] if coverage_recorder else []
+                with PetstoreClient(settings, transport=transport, response_callbacks=callbacks) as c:
+                    yield c
+
+
+            @allure.id("PET-09")
+            def test_passes(api, cleanup):
+                api.pet.get_pet_by_id(1)
+                cleanup.register_pet(1)
+                cleanup.register_user("qa_x_1")
+
+
+            def test_fails(api, cleanup):
+                cleanup.register_order(5)
+                api.store.get_order_by_id(5)
+                assert False
+            """
+        )
+    )
+    result = pytester.runpytest_subprocess("-p", "no:cacheprovider", "-p", "no:xdist")
+    result.assert_outcomes(passed=1, failed=1)
+    records = read_raw_files(out)[1]
+    assert [(r.call.operation_id, r.cleanup, r.allure_id) for r in records] == [
+        ("getPetById", False, "PET-09"),
+        ("deleteUser", True, "PET-09"),
+        ("deletePet", True, "PET-09"),
+        ("getOrderById", False, None),
+        ("deleteOrder", True, None),
+    ]
+
+
+def test_wired_session_without_calls_writes_no_file(
+    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("PETSTORE_COVERAGE", raising=False)
+    out = pytester.path / "cov"
+    monkeypatch.setenv("PETSTORE_COVERAGE_DIR", str(out))
+    pytester.makeconftest(ROOT_CONFTEST.read_text())
+    pytester.makepyfile(test_quiet="def test_no_calls(coverage_recorder):\n    assert coverage_recorder\n")
+    pytester.runpytest_subprocess("-p", "no:cacheprovider", "-n", "2").assert_outcomes(passed=1)
+    assert list(out.iterdir()) == []  # the controller created the directory; no worker wrote a file
