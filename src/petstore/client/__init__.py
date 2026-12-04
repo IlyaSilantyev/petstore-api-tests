@@ -9,6 +9,9 @@ Usage::
         assert result.parse() == created
 
 Every call returns a lazily parsed :class:`Result`; ``parse()`` validates into the model, ``json()`` does not.
+
+The HTTP layer (:class:`petstore.client.base.BaseClient`) is private (``_http``): tests reach the API only
+through the 20 operations, never through a raw request method (F10). ``api.settings`` is public.
 """
 
 from __future__ import annotations
@@ -41,17 +44,27 @@ class PetstoreClient:
         transport: httpx.BaseTransport | None = None,
         response_callbacks: Iterable[ResponseCallback] = (),
     ) -> None:
-        self.http = BaseClient(
+        self._http = BaseClient(
             settings, max_retries=max_retries, transport=transport, response_callbacks=response_callbacks
         )
-        self.pet = PetApi(self.http)
-        self.store = StoreApi(self.http)
-        self.user = UserApi(self.http)
+        self.pet = PetApi(self._http)
+        self.store = StoreApi(self._http)
+        self.user = UserApi(self._http)
+
+    @property
+    def settings(self) -> Settings:
+        """The environment this client talks to (``name``, ``base_url``, ``read_only``, ...)."""
+        return self._http.settings
+
+    @property
+    def max_retries(self) -> int:
+        """HTTP-layer retries after the first attempt (CLAUDE.md rule 4)."""
+        return self._http.max_retries
 
     @property
     def response_callbacks(self) -> list[ResponseCallback]:
         """Callbacks invoked with a ``CallRecord`` after each call (M2.4 coverage)."""
-        return self.http.response_callbacks
+        return self._http.response_callbacks
 
     def __enter__(self) -> Self:
         return self
@@ -61,7 +74,7 @@ class PetstoreClient:
 
     def close(self) -> None:
         """Close the underlying HTTP connection pool."""
-        self.http.close()
+        self._http.close()
 
 
 __all__ = [
@@ -69,7 +82,6 @@ __all__ = [
     "JSON",
     "XML",
     "ApiKey",
-    "BaseClient",
     "CallRecord",
     "PetApi",
     "PetstoreClient",

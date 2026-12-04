@@ -10,6 +10,8 @@
     may already have been applied, so these are raised at once.
 
   Other statuses and transport errors are never retried. Every retry is logged and every attempt is attached.
+- Read-only environments (decision C8): when ``settings.read_only`` is true, any method other than GET, HEAD
+  and OPTIONS raises :class:`~petstore.errors.ReadOnlyEnvironmentError` before anything is sent.
 - One masked Allure attachment per request/response pair (see :mod:`petstore.utils.attachments`).
 - :attr:`BaseClient.response_callbacks`: called with one :class:`~petstore.utils.coverage_recorder.CallRecord`
   per operation call (the M2.4 coverage recorder); parameter names only, never values.
@@ -31,6 +33,7 @@ from pydantic_core import to_jsonable_python
 
 from petstore.client.result import Result
 from petstore.config import Settings
+from petstore.errors import ReadOnlyEnvironmentError
 from petstore.utils.attachments import attach_text, mask_url, render_exchange
 from petstore.utils.coverage_recorder import CallRecord
 
@@ -45,6 +48,8 @@ CONNECT_ERRORS: Final = (httpx.ConnectError, httpx.ConnectTimeout)
 READ_ERRORS: Final = (httpx.ReadError, httpx.ReadTimeout, httpx.RemoteProtocolError)
 """Read-side failures: the server may have applied the request, so only idempotent methods retry them."""
 IDEMPOTENT_METHODS: Final = frozenset({"GET", "HEAD", "OPTIONS", "PUT", "DELETE"})
+READ_METHODS: Final = frozenset({"GET", "HEAD", "OPTIONS"})
+"""The only methods sent on a ``read_only`` environment."""
 
 
 def is_retryable_error(method: str, error: httpx.TransportError) -> bool:
@@ -142,7 +147,13 @@ class BaseClient:
         """Send one operation call and return its :class:`Result`. Resource APIs call this; tests do not.
 
         ``path_params`` are percent-encoded (``/`` included) and substituted into ``path_template``.
+        Raises :class:`~petstore.errors.ReadOnlyEnvironmentError` for a write on a ``read_only`` environment.
         """
+        if self.settings.read_only and method.upper() not in READ_METHODS:
+            raise ReadOnlyEnvironmentError(
+                f"{method.upper()} {path_template} ({operation_id}) refused: environment "
+                f"{self.settings.name!r} is read_only (decision C8)"
+            )
         path = path_template.format_map({k: quote(str(v), safe="") for k, v in (path_params or {}).items()})
         request = self._http.build_request(
             method, path, params=tuple(params or ()), headers=headers, content=content, data=data, files=files

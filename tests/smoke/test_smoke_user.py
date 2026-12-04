@@ -14,6 +14,7 @@ pytestmark = [pytest.mark.smoke, allure.feature("User")]
 
 
 @allure.id("USR-01")
+@pytest.mark.writes
 @allure.story("createUser")
 @allure.title("Create a user with all fields, then get it")
 @deviation_link("DEV-08")
@@ -33,6 +34,7 @@ def test_create_user_then_get(api: PetstoreClient, cleanup: CleanupRegistry) -> 
 
 
 @allure.id("USR-10")
+@pytest.mark.writes
 @allure.story("deleteUser")
 @allure.title("Delete a user, then get it")
 @deviation_link("DEV-07")

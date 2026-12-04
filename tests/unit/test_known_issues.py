@@ -23,9 +23,10 @@ def marks_by_name(issue: KnownIssue) -> dict[str, pytest.Mark]:
     return {decorator.mark.name: decorator.mark for decorator in issue.marks}
 
 
-def test_all_27_deviations_are_parsed_from_the_summary_table() -> None:
+def test_all_28_deviations_are_parsed_from_the_summary_table() -> None:
     deviations = load_deviations()
-    assert sorted(deviations) == sorted(f"DEV-{n:02d}" for n in range(1, 28))
+    assert sorted(deviations) == sorted(f"DEV-{n:02d}" for n in range(1, 29))
+    assert deviations["DEV-28"].ticket_name == "#37"
     assert all(d.ticket_url.startswith("https://github.com/") for d in deviations.values())
 
 

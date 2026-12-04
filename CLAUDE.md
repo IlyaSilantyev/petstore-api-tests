@@ -24,11 +24,11 @@ CI runs in GitHub Actions (`.github/workflows/`); Allure reports publish to GitH
 - `docs/`: traceability matrix, known deviations, test-case specs, briefs, progress.
 
 ## Hard rules
-1. Never `time.sleep` in tests or helpers. Use `poll_until(condition, timeout=...)`.
+1. Never `time.sleep` in tests or helpers. Use `poll_until(condition, timeout=...)` (shell scripts under `scripts/` that wait for infrastructure are exempt).
 2. Never fuzz or load-test the public site. Schemathesis and k6 run against `local` only.
 3. Every test carries its catalogue ID, e.g. `@allure.id("PET-01")`, and a suite marker:
    `smoke`, `regression`, `negative`, `contract`, `e2e`, `known_issue`.
-4. Retries happen only at the HTTP layer, only on connection errors, 502, 503 and 504. Never retry assertions.
+4. Retries happen only at the HTTP layer: on connection errors and 502, 503, 504 for every method, and on read errors for idempotent methods only. Never retry assertions.
 5. Each test creates the data it needs through fixtures and cleans it up, even on failure.
    IDs are random 64-bit values; usernames are `qa_<RUN_ID>_<uuid8>`.
 6. Validate every response body against the spec schema.

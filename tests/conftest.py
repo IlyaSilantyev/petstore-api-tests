@@ -6,13 +6,19 @@
   (on ``public``, also wait until a GET returns it).
 - Coverage (M2.4): ``coverage_recorder`` (session, one per worker) is registered on ``api`` and writes
   ``reports/coverage/raw-<worker>.jsonl`` at session end; an autouse fixture tags each call with the test's
-  node ID and ``allure.id``; ``cleanup`` teardown deletes are tagged as cleanup (excluded from the metrics).
+  node ID and ``allure.id``; ``cleanup`` teardown deletes are tagged cleanup and factory calls setup (C6);
+  both are excluded from the metrics.
   The controller empties ``reports/coverage/`` at session start.
   ``PETSTORE_COVERAGE=0`` turns all of it off. ``make coverage`` builds the report.
+- Collection (G2 F6, C8): outside ``tests/unit`` every item needs exactly one valid ``@allure.id``, a suite
+  marker, and ``writes`` when it uses a factory or ``cleanup`` (:mod:`petstore.utils.collection_rules`); on a
+  ``read_only`` environment (``public``) the ``writes`` items are skipped.
+- Rule (C5): any fixture teardown that calls the API runs inside ``coverage_recorder.cleanup_phase()``.
 """
 
 from collections.abc import Iterator
 from contextlib import nullcontext
+from pathlib import Path
 
 import pytest
 
@@ -20,6 +26,7 @@ from petstore.client import PetstoreClient
 from petstore.config import Settings, available_envs, load_settings
 from petstore.data import CleanupRegistry, OrderFactory, PetFactory, ResourceFactory, UserFactory
 from petstore.data import run_id as current_run_id
+from petstore.utils.collection_rules import collection_report, skip_writes
 from petstore.utils.coverage_recorder import (
     CoverageRecorder,
     allure_id_of,
@@ -31,6 +38,29 @@ from petstore.utils.coverage_recorder import (
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--env", default="local", choices=available_envs(), help="Target environment")
+
+
+UNIT_DIR = Path(__file__).resolve().parent / "unit"
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Fail collection on rule-3 violations (not in ``tests/unit``); skip ``writes`` on a read-only env."""
+    suite_items = [item for item in items if not item.path.is_relative_to(UNIT_DIR)]
+    report = collection_report(suite_items)
+    if report:
+        raise pytest.UsageError(f"CLAUDE.md rule 3 / decision C8 violations:\n{report}")
+    settings = load_settings(config.getoption("--env"))
+    if settings.read_only:
+        skip_writes(suite_items, settings.name)
+
+
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: pytest.Config) -> None:
+    """Print the pytest-randomly seed even under ``-q`` (decision C1), so a failing order can be replayed."""
+    seed = getattr(config.option, "randomly_seed", None)
+    if isinstance(seed, int):
+        terminalreporter.write_line(
+            f"test order: pytest-randomly seed {seed} (replay with --randomly-seed={seed})"
+        )
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
@@ -98,12 +128,17 @@ def cleanup(api: PetstoreClient, coverage_recorder: CoverageRecorder | None) -> 
 
 
 @pytest.fixture
-def resources(api: PetstoreClient, cleanup: CleanupRegistry) -> ResourceFactory:
+def resources(
+    api: PetstoreClient, cleanup: CleanupRegistry, coverage_recorder: CoverageRecorder | None
+) -> ResourceFactory:
     """The factory behind ``pet_factory``, ``order_factory`` and ``user_factory`` (shares ``cleanup``).
 
-    On ``--env public`` each create is followed by polling (10 s) until a GET returns the resource.
+    Factory calls are tagged ``setup`` for coverage (decision C6) and excluded from its metrics. On a
+    ``read_only`` environment every factory refuses to write (decision C8).
     """
-    return ResourceFactory(api, cleanup)
+    if coverage_recorder is None:
+        return ResourceFactory(api, cleanup)
+    return ResourceFactory(api, cleanup, setup_phase=coverage_recorder.setup_phase)
 
 
 @pytest.fixture

@@ -1,0 +1,64 @@
+# M2.6 item 3 (F3, DEV-28, #37): malformed JSON on the user-create operations.
+# Local container only (swaggerapi/petstore:1.0.9 @sha256:0e1dfe750f42613c266e0edf78fa3f0247c04226fe028d5b98d21cb42eb64649), 2026-12-04.
+# Date, Server and Access-Control-* response headers removed.
+
+# Malformed JSON (truncated) to the three user-create operations
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"username":"qa_m26_dev28_5157"'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":400,"type":"unknown","message":"bad input"}
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user/createWithArray' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '[{"username":"qa_m26_dev28_5157"'
+HTTP/1.1 500 Server Error
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":500,"type":"unknown","message":"something bad happened"}
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user/createWithList' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '[{"username":"qa_m26_dev28_5157"'
+HTTP/1.1 500 Server Error
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":500,"type":"unknown","message":"something bad happened"}
+
+# Not JSON at all
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user/createWithArray' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' 'not json'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":400,"type":"unknown","message":"bad input"}
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user/createWithList' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' 'not json'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":400,"type":"unknown","message":"bad input"}
+
+# A JSON object where an array is expected
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user/createWithArray' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"username":"qa_m26_dev28_5157"}'
+HTTP/1.1 500 Server Error
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":500,"type":"unknown","message":"something bad happened"}
+
+$ curl -s -i '-X' 'POST' 'http://localhost:8080/api/user/createWithList' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"username":"qa_m26_dev28_5157"}'
+HTTP/1.1 500 Server Error
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":500,"type":"unknown","message":"something bad happened"}
+
+# Nothing was stored
+$ curl -s -i 'http://localhost:8080/api/user/qa_m26_dev28_5157'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":1,"type":"error","message":"User not found"}
+

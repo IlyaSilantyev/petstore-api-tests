@@ -8,7 +8,7 @@ from typing import Any
 import allure
 import httpx
 import pytest
-from evidence import EVIDENCE_DIR, Exchange, find
+from evidence import Exchange, evidence_path, exchanges, find
 from mock_sut import MockSut
 from pydantic import TypeAdapter
 
@@ -182,8 +182,17 @@ def test_empty_body_where_a_schema_is_required_fails() -> None:
 
 
 def test_non_json_body_fails() -> None:
-    xml = find("PET-03-xml-local.txt", "GET", "/pet/", 200).result("/pet/{petId}")
-    assert "not JSON" in str(violation(xml))
+    text = make_result("GET", "/pet/{petId}", 200, content=b"<html>oops</html>")  # Content-Type: JSON
+    assert "not JSON" in str(violation(text))
+
+
+def test_malformed_xml_body_fails() -> None:
+    request = httpx.Request("GET", "http://sut.test/api/pet/1")
+    raw = httpx.Response(
+        200, headers={"Content-Type": "application/xml"}, content=b"<Pet><id>1", request=request
+    )
+    result = Result(raw, adapter=_ANY, operation_id="getPetById", path_template="/pet/{petId}")
+    assert "not well-formed XML" in str(violation(result))
 
 
 def test_password_is_masked_in_the_violation() -> None:
@@ -225,23 +234,68 @@ def test_every_override_row_accepts_its_schema_and_rejects_a_wrong_body(row: Any
 def test_override_rows_are_unique_and_cite_a_dev_id() -> None:
     keys = [(row.method, row.path, row.status) for row in OVERRIDES]
     assert len(keys) == len(set(keys))
-    assert {row.dev_id for row in OVERRIDES} == {f"DEV-0{n}" for n in range(1, 9)} | {"DEV-16"}
+    assert {row.dev_id for row in OVERRIDES} == {f"DEV-0{n}" for n in range(1, 10)} | {"DEV-16"}
     assert find_override("post", "/pet", 200) is OVERRIDES[0]
 
 
 def test_override_evidence_files_exist() -> None:
     for row in OVERRIDES:
         if row.evidence:
-            assert (EVIDENCE_DIR / row.evidence).is_file(), row
+            assert evidence_path(row.evidence).is_file(), row
 
 
-def test_observed_error_rows_from_the_g2_pre_review() -> None:
+def test_observed_error_rows_from_the_g2_pre_review_and_m2_6() -> None:
     added = {(r.dev_id, r.method, r.path, r.status, r.evidence) for r in OVERRIDES if r.status in (400, 415)}
+    m26_415 = "M2.6/415-text-plain-local.txt"
+    m26_dev28 = "M2.6/DEV-28-createWith-malformed-local.txt"
     assert added == {
         ("DEV-01", "POST", "/pet", 400, "Q5-local.txt"),
         ("DEV-01", "POST", "/pet", 415, "PET-04-local.txt"),
         ("DEV-16", "POST", "/user", 400, "USR-02-local.txt"),
+        # G2 F2 (M2.6), approved by the owner on 2026-12-04
+        ("DEV-09", "PUT", "/pet", 415, m26_415),
+        ("DEV-09", "POST", "/pet/{petId}", 415, m26_415),
+        ("DEV-09", "POST", "/pet/{petId}/uploadImage", 415, m26_415),
+        ("DEV-09", "POST", "/store/order", 415, m26_415),
+        ("DEV-09", "POST", "/user", 415, m26_415),
+        ("DEV-09", "POST", "/user/createWithArray", 415, m26_415),
+        ("DEV-09", "POST", "/user/createWithList", 415, m26_415),
+        ("DEV-09", "PUT", "/user/{username}", 415, m26_415),
+        ("DEV-09", "POST", "/user/createWithArray", 400, m26_dev28),  # owner: DEV-09, not DEV-28
+        ("DEV-09", "POST", "/user/createWithList", 400, m26_dev28),
     }
+
+
+M26_415 = "M2.6/415-text-plain-local.txt"
+TEXT_PLAIN_415 = [
+    ("POST", "/api/pet", "/pet"),
+    ("PUT", "/api/pet", "/pet"),
+    ("POST", "/store/order", "/store/order"),
+    ("POST", "/api/user", "/user"),
+    ("POST", "/user/createWithArray", "/user/createWithArray"),
+    ("POST", "/user/createWithList", "/user/createWithList"),
+    ("PUT", "/api/user/qa_m26_415", "/user/{username}"),
+    ("POST", "/api/pet/7306", "/pet/{petId}"),
+    ("POST", "/uploadImage", "/pet/{petId}/uploadImage"),
+]
+
+
+@pytest.mark.parametrize(("method", "url", "template"), TEXT_PLAIN_415)
+def test_every_text_plain_415_in_the_m2_6_evidence_validates(method: str, url: str, template: str) -> None:
+    validate_response(find(M26_415, method, url, 415).result(template))
+
+
+def test_the_xml_415_body_validates_too() -> None:
+    exchange = next(e for e in exchanges(M26_415) if e.headers.get("Content-Type") == "application/xml")
+    validate_response(exchange.result("/pet"))
+
+
+def test_dev28_truncated_json_500_has_no_override() -> None:
+    for template in ("/user/createWithArray", "/user/createWithList"):
+        result = find("M2.6/DEV-28-createWith-malformed-local.txt", "POST", template, 500).result(template)
+        with pytest.raises(UndocumentedResponse):
+            validate_response(result)
+        assert find_override("POST", template, 500) is None
 
 
 def test_every_4xx_row_is_api_response_or_empty_and_no_row_is_5xx() -> None:
@@ -327,7 +381,9 @@ def test_login_user_has_no_override() -> None:
         ("POST", "/user/createWithList", 404),
         ("GET", "/user/logout", 404),
         ("GET", "/user/logout", 500),
-        ("POST", "/store/order", 415),  # observed only on POST /pet
+        ("GET", "/store/inventory", 406),  # Accept: application/xml (M2.6 evidence); no row
+        ("GET", "/pet/{petId}", 415),  # no request body, so no 415 row
+        ("POST", "/user/createWithArray", 500),  # DEV-28: never an override
     ],
 )
 def test_undocumented_status_raises(method: str, path: str, status: int) -> None:

@@ -4,7 +4,10 @@ Secrets are replaced with ``***`` before anything is attached or logged:
 
 - the ``api_key`` and ``Authorization`` headers (and ``Cookie``/``Set-Cookie``);
 - the ``password`` query parameter (``loginUser`` sends it in the URL);
-- every ``password`` field in a JSON body (at any depth) or a form body.
+- every ``password`` field in a JSON body (at any depth) or a form body;
+- every ``<password>`` element in an XML body (``GET /user/{username}`` with ``Accept: application/xml``);
+- ``password=...`` pairs and ``"password": ...`` fields in any other text body (``text/plain``, malformed
+  JSON).
 
 ``allure.attach`` is a no-op outside an Allure run, so this is safe in unit tests.
 """
@@ -20,10 +23,13 @@ from urllib.parse import parse_qsl, urlencode
 import allure
 import httpx
 
+from petstore.utils.xml import is_xml
+
 MASK = "***"
 SECRET_HEADERS = frozenset({"api_key", "authorization", "cookie", "set-cookie"})
 SECRET_FIELDS = frozenset({"password"})
 _TEXT_PASSWORD = re.compile(r'("password"\s*:\s*)("(?:[^"\\]|\\.)*"|[^,}\]\s]+)', re.IGNORECASE)
+_XML_PASSWORD = re.compile(r"(<password(?:\s[^>]*)?>)(.*?)(</password\s*>)", re.IGNORECASE | re.DOTALL)
 _REPR_PASSWORD = re.compile(
     r"""(\bpassword['"]?\s*[=:]\s*)('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|[^,&)}\]\s]+)""", re.IGNORECASE
 )
@@ -57,8 +63,9 @@ def mask_body(content: bytes, content_type: str | None) -> str:
     """Render a request or response body as masked text.
 
     JSON is pretty-printed with ``password`` fields masked; form bodies have ``password`` masked; multipart
-    bodies are summarised (they may be binary); anything else (including malformed JSON) is decoded and masked
-    by pattern.
+    bodies are summarised (they may be binary); XML has ``<password>`` elements masked; anything else
+    (including malformed JSON and ``text/plain``) is decoded and masked by pattern (:func:`mask_text` plus the
+    JSON field pattern).
     """
     if not content:
         return "(empty body)"
@@ -69,17 +76,24 @@ def mask_body(content: bytes, content_type: str | None) -> str:
     if media_type == "application/x-www-form-urlencoded":
         pairs = parse_qsl(text, keep_blank_values=True)
         return urlencode([(k, MASK if k.lower() in SECRET_FIELDS else v) for k, v in pairs], safe="*")
+    if is_xml(media_type):
+        return mask_xml(text)
     try:
         decoded = json.loads(text)
     except ValueError:
-        return _TEXT_PASSWORD.sub(rf'\1"{MASK}"', text)
+        return _TEXT_PASSWORD.sub(rf'\1"{MASK}"', mask_text(text))
     return json.dumps(mask_json(decoded), indent=2, ensure_ascii=False)
+
+
+def mask_xml(text: str) -> str:
+    """Replace the content of every ``<password>`` element with ``***``."""
+    return _XML_PASSWORD.sub(rf"\1{MASK}\3", text)
 
 
 def mask_text(text: str) -> str:
     """Mask ``password`` values in free text: JSON (``"password": "x"``), Python reprs (``password='x'``,
-    ``'password': 'x'``) and ``password=x`` pairs."""
-    return _REPR_PASSWORD.sub(rf"\1'{MASK}'", text)
+    ``'password': 'x'``), ``password=x`` pairs and XML ``<password>x</password>`` elements."""
+    return _REPR_PASSWORD.sub(rf"\1'{MASK}'", mask_xml(text))
 
 
 def render_exchange(

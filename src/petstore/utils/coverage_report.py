@@ -3,8 +3,8 @@
 Run it with ``make coverage`` (``scripts/coverage_report.py``). Metrics, against the pinned
 ``openapi/swagger.json``:
 
-Calls tagged ``cleanup`` (teardown deletes of ``CleanupRegistry``) are left out of every metric; the report
-only shows how many there were.
+Calls tagged ``cleanup`` (teardown deletes of ``CleanupRegistry``) or ``setup`` (factory calls, decision C6)
+are left out of every metric; the report only shows how many there were.
 
 - **Operations:** x/20; an operation counts once any call reaches it, whatever the status.
 - **Documented responses:** x/36 (operation, status) pairs. ``default`` is covered when the operation answered
@@ -39,10 +39,10 @@ from html import escape
 from pathlib import Path
 from typing import Any, Final
 
-from petstore.utils.coverage_recorder import LOCATIONS, ROOT, RecordedCall, output_dir, read_raw_files
+from petstore.utils.coverage_recorder import LOCATIONS, RecordedCall, output_dir, read_raw_files
 from petstore.utils.schema_overrides import find_override
+from petstore.utils.spec import SPEC_PATH as SPEC_PATH
 
-SPEC_PATH: Final = ROOT / "openapi" / "swagger.json"
 HTTP_METHODS: Final = ("get", "put", "post", "delete", "options", "head", "patch")
 DEFAULT: Final = "default"
 RESPONSE_GATE_PERCENT: Final = 90.0
@@ -293,10 +293,12 @@ class CoverageReport:
     undocumented: tuple[UndocumentedRow, ...]
     parameters: tuple[ParameterRow, ...]
     record_count: int
-    """Calls counted (cleanup calls excluded)."""
+    """Calls counted (cleanup and setup calls excluded)."""
     raw_files: tuple[str, ...] = ()
     cleanup_count: int = 0
     """Calls tagged ``cleanup`` (teardown deletes), excluded from every metric."""
+    setup_count: int = 0
+    """Calls tagged ``setup`` (factory calls), excluded from every metric."""
     thresholds: Thresholds = Thresholds()
     generated_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat(timespec="seconds"))
 
@@ -378,12 +380,12 @@ class CoverageReport:
         )
 
     @property
-    def operations_gate_passed(self) -> bool:
+    def operations_meets_target(self) -> bool:
         """Whether the Test Plan target is met (information; see :attr:`GateLine.passed` for enforcement)."""
         return self.operations_gate.meets_target
 
     @property
-    def responses_gate_passed(self) -> bool:
+    def responses_meets_target(self) -> bool:
         """Whether the Test Plan target (33/36) is met (information)."""
         return self.responses_gate.meets_target
 
@@ -402,6 +404,7 @@ class CoverageReport:
             "generated_at": self.generated_at,
             "records": self.record_count,
             "cleanup_records_excluded": self.cleanup_count,
+            "setup_records_excluded": self.setup_count,
             "raw_files": list(self.raw_files),
             "summary": {
                 "operations": _metric(self.operations_covered, self.operations_total),
@@ -472,9 +475,10 @@ def build_report(
     raw_files: Sequence[str] = (),
     thresholds: Thresholds = Thresholds(),
 ) -> CoverageReport:
-    """Compute every metric from the raw records against ``spec`` (cleanup calls are left out)."""
+    """Compute every metric from the raw records against ``spec`` (cleanup and setup calls are left out)."""
     cleanup_count = sum(record.cleanup for record in records)
-    records = [record for record in records if not record.cleanup]
+    setup_count = sum(record.setup and not record.cleanup for record in records)
+    records = [record for record in records if not record.cleanup and not record.setup]
     operations = spec_operations(spec)
     by_key = {op.key: op for op in operations}
     calls: dict[tuple[str, str], list[RecordedCall]] = defaultdict(list)
@@ -556,6 +560,7 @@ def build_report(
         record_count=len(records),
         raw_files=tuple(raw_files),
         cleanup_count=cleanup_count,
+        setup_count=setup_count,
         thresholds=thresholds,
     )
 
@@ -756,7 +761,8 @@ def render_html(report: CoverageReport) -> str:
             "<h1>Petstore API coverage</h1>",
             f"<p>Generated {_e(report.generated_at)} from {_e(report.record_count)} recorded calls "
             f"({_e(sources)}) against <code>openapi/swagger.json</code>; "
-            f"{_e(report.cleanup_count)} cleanup calls (teardown deletes) excluded from every metric.</p>",
+            f"{_e(report.cleanup_count)} cleanup calls (teardown deletes) and {_e(report.setup_count)} setup "
+            "calls (factories) excluded from every metric.</p>",
             "<h2>Summary</h2>",
             f"<p>{_e(_GATE_NOTE)}</p>",
             _table(
@@ -823,7 +829,8 @@ def render_summary(report: CoverageReport) -> str:
         "",
         _GATE_NOTE,
         "",
-        f"{report.record_count} recorded calls ({report.cleanup_count} cleanup calls excluded).",
+        f"{report.record_count} recorded calls ({report.cleanup_count} cleanup and "
+        f"{report.setup_count} setup calls excluded).",
     ]
     uncovered = [r for r in report.responses if not r.covered and not r.unreachable]
     if uncovered:

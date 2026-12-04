@@ -10,9 +10,11 @@ from pydantic import TypeAdapter
 from petstore.client.base import DEFAULT, JSON, ApiKey, ResourceApi, multi, to_json_bytes
 from petstore.client.result import Result
 from petstore.models import ApiResponse, Pet
+from petstore.utils.xml import is_xml, pet_to_xml
 
 PetBody = Pet | Mapping[str, Any] | str | bytes
-"""A Pet body: the model, a mapping (sent as JSON), or ``str``/``bytes`` sent as-is (malformed JSON, XML)."""
+"""A Pet body: the model (sent as XML when ``content_type`` is XML, else JSON), a mapping (sent as JSON), or
+``str``/``bytes`` sent as-is (malformed JSON, hand-written XML)."""
 
 FileUpload = bytes | tuple[str, bytes, str]
 """``uploadFile`` content: raw bytes (sent as ``upload.bin``), or ``(filename, content, content_type)``."""
@@ -34,27 +36,30 @@ class PetApi(ResourceApi):
     def add_pet(
         self, body: PetBody, *, accept: str = JSON, content_type: str = JSON, api_key: ApiKey = DEFAULT
     ) -> Result[Pet]:
-        """``POST /pet`` (addPet). The server answers 200 with the Pet (DEV-01)."""
+        """``POST /pet`` (addPet). The server answers 200 with the Pet (DEV-01). With ``content_type=XML`` a
+        ``Pet`` is sent as the spec's XML (:func:`~petstore.utils.xml.pet_to_xml`); pass ``accept=XML`` too to
+        get XML back (PET-03)."""
         return self._http.request(
             "POST",
             "/pet",
             operation_id="addPet",
             adapter=_PET,
             headers=self._headers(accept=accept, content_type=content_type, api_key=api_key),
-            content=to_json_bytes(body),
+            content=_pet_body(body, content_type),
         )
 
     def update_pet(
         self, body: PetBody, *, accept: str = JSON, content_type: str = JSON, api_key: ApiKey = DEFAULT
     ) -> Result[Pet]:
-        """``PUT /pet`` (updatePet). The server answers 200 with the Pet (DEV-02)."""
+        """``PUT /pet`` (updatePet). The server answers 200 with the Pet (DEV-02). XML as in
+        :meth:`add_pet`."""
         return self._http.request(
             "PUT",
             "/pet",
             operation_id="updatePet",
             adapter=_PET,
             headers=self._headers(accept=accept, content_type=content_type, api_key=api_key),
-            content=to_json_bytes(body),
+            content=_pet_body(body, content_type),
         )
 
     def find_pets_by_status(
@@ -165,3 +170,10 @@ class PetApi(ResourceApi):
             headers=self._headers(accept=accept, api_key=api_key),
             files=parts or None,
         )
+
+
+def _pet_body(body: PetBody, content_type: str) -> bytes:
+    """A ``Pet`` model as XML when ``content_type`` is XML; everything else as :func:`to_json_bytes` does."""
+    if isinstance(body, Pet) and is_xml(content_type):
+        return pet_to_xml(body).encode("utf-8")
+    return to_json_bytes(body)

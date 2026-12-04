@@ -31,9 +31,11 @@ def test_repo_configs_load_with_defaults() -> None:
     assert local.timeout_s == 10
     assert local.api_key == "special-key"
     assert local.max_retries == 2
+    assert local.read_only is False
     public = load_settings("public")
     assert public.base_url == "https://petstore.swagger.io/v2"
     assert public.allow_fuzzing is False
+    assert public.read_only is True  # decision C8
 
 
 def test_config_dir_is_found_from_the_repo_root(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

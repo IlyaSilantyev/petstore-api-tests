@@ -10,6 +10,8 @@ GitHub issue (label `deviation` plus its class); review dates are quarterly.
   and new deviations DEV-14 to DEV-26. Public = `https://petstore.swagger.io/v2`, GET only.
 - M2.5 (2026-12-04) added DEV-27, found by the smoke suite under parallel workers (not by the M1.4 probes); its
   class was approved by the owner on 2026-12-04.
+- M2.6 (2026-12-04) added DEV-28, found by the G2 reviewer (F3) and confirmed locally (`docs/evidence/M2.6/`);
+  ticket and class approved by the owner at G2. The 415 evidence for G2 F2 extends DEV-09.
 
 ## Summary
 
@@ -42,8 +44,9 @@ GitHub issue (label `deviation` plus its class); review dates are quarterly.
 | DEV-25 | uploadImage accepts a missing file, any file type and a non-existent pet | product defect | PET-23 | [#28](https://github.com/IlyaSilantyev/petstore-api-tests/issues/28) |
 | DEV-26 | 400 on GET and DELETE /user/{username} cannot be produced | spec defect | NEW-USR-1, NEW-USR-3 | [#29](https://github.com/IlyaSilantyev/petstore-api-tests/issues/29) |
 | DEV-27 | Collection reads return 500 while pets are written concurrently | product defect | PET-10, PET-13, STO-01, USR-01, USR-10 | [#35](https://github.com/IlyaSilantyev/petstore-api-tests/issues/35) |
+| DEV-28 | createWithArray and createWithList return 500 on malformed JSON (POST /user: 400) | product defect | USR-03, USR-04 | [#37](https://github.com/IlyaSilantyev/petstore-api-tests/issues/37) |
 
-Counts: 27 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the owner on 2026-12-04): **13 spec defect, 9 product defect, 5 accept as known issue**.
+Counts: 28 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the owner on 2026-12-04, DEV-28 at G2 on 2026-12-04): **13 spec defect, 10 product defect, 5 accept as known issue**.
 
 ## Entries
 
@@ -130,7 +133,15 @@ Counts: 27 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the o
 - Actual (local): three shapes: not-found lookups `{"code":1,"type":"error","message":"Pet not found"}`; other errors
   `{"code":<status>,"type":"unknown","message":...}`; DELETE /pet and DELETE /user 404 → **empty body**
 - Actual (public): same shapes for GET /pet/abc, /pet/<random>, /store/order/11
-- Evidence: docs/evidence/M1.4/PET-15-local.txt, PET-16-getpet-ids-local.txt, PET-19-20-delete-local.txt, Q6-public.txt
+- Evidence: docs/evidence/M1.4/PET-15-local.txt, PET-16-getpet-ids-local.txt, PET-19-20-delete-local.txt, Q6-public.txt;
+  docs/evidence/M2.6/415-text-plain-local.txt (G2 F2)
+- Undocumented 4xx (G2 F2, M2.6): `Content-Type: text/plain` on every operation with a request body → `415` with an
+  ApiResponse body (`{"code":415,"type":"unknown"}`, on the user and order operations with a Jersey `MessageException`
+  text in `message`; `<apiResponse>` under `Accept: application/xml`). Accepted by override rows citing DEV-09 (POST
+  /pet keeps its G2 pre-review DEV-01 row). Rows approved by the owner on 2026-12-04
+- Also DEV-09 (owner, 2026-12-04): POST /user/createWithArray and /createWithList with a body that is not JSON at
+  all → `400 {"code":400,"type":"unknown","message":"bad input"}` (correct behaviour, undocumented); override rows
+  cite DEV-09. Evidence: docs/evidence/M2.6/DEV-28-createWith-malformed-local.txt. Truncated JSON → 500 is DEV-28
 - Class: spec defect (rule 6 cannot be applied to errors)
 - Test impact: validate non-empty error bodies against `definitions.ApiResponse` (they match it); allow an empty body
   on any 4xx (G2 pre-review 2026-12-03, was: only on DELETE 404); do not assert `code` equals the HTTP status
@@ -333,3 +344,17 @@ Counts: 27 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the o
   fixed or each worker gets its own container; tests stay parallel-safe. Not known_issue (the failure is
   intermittent, so a strict xfail would XPASS on most runs). No retry on 500 (rule 4)
 - Ticket: [#35](https://github.com/IlyaSilantyev/petstore-api-tests/issues/35)        - Review date: 2027-03-04
+
+### DEV-28: createWithArray and createWithList return 500 on malformed JSON
+- Operation: POST /user/createWithArray, POST /user/createWithList        - Scenario IDs: USR-03, USR-04 (negative
+  variants)
+- Spec says: `default` only (DEV-08)   - Actual (local): truncated JSON (`[{"username":"x"`) → `500 {"code":500,
+  "type":"unknown","message":"something bad happened"}`; a JSON object where an array is expected → `500`; a body
+  that is not JSON at all (`not json`) → `400 bad input`; POST /user with the same truncated JSON → `400 bad input`;
+  nothing is stored   - Actual (public): not probed (write)
+- Found by the G2 reviewer (F3); confirmed in M2.6
+- Evidence: docs/evidence/M2.6/DEV-28-createWith-malformed-local.txt
+- Class: product defect (a 500 for client input; the sibling POST /user answers 400)
+- Test impact: assert a 4xx, marked known_issue; never assert 500 (no override row for the 500). The `400` for a
+  non-JSON body is correct behaviour and is accepted by override rows citing DEV-09 (owner, 2026-12-04)
+- Ticket: [#37](https://github.com/IlyaSilantyev/petstore-api-tests/issues/37)        - Review date: 2027-03-04

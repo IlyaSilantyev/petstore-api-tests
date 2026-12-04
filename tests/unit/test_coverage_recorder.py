@@ -173,6 +173,7 @@ def test_recorder_attributes_calls_to_the_current_test(tmp_path: Path, sut: Mock
         "allure_id": "PET-03",
         "worker": "gw1",
         "cleanup": False,
+        "setup": False,
     }
     files, records = read_raw_files(tmp_path)
     assert files == [path]
@@ -240,6 +241,38 @@ def test_cleanup_phase_is_reset_on_error_and_by_end_test() -> None:
     recorder.in_cleanup = True
     recorder.end_test()
     assert recorder.in_cleanup is False
+
+
+def test_setup_phase_tags_calls_and_round_trips(sut: MockSut, tmp_path: Path) -> None:
+    """Decision C6: factory calls are tagged ``setup`` (still attributed to the test)."""
+    recorder = CoverageRecorder()
+    with PetstoreClient(
+        UNIT_SETTINGS, transport=httpx.MockTransport(sut), response_callbacks=[recorder]
+    ) as client:
+        recorder.start_test("t.py::test_a", "PET-14")
+        with recorder.setup_phase():
+            client.pet.add_pet({"name": "x", "photoUrls": []})
+            with recorder.setup_phase():
+                client.store.place_order({"id": 1})
+            client.user.create_user({"username": "u"})
+        client.pet.get_pet_by_id(1)
+        with pytest.raises(RuntimeError), recorder.setup_phase():
+            raise RuntimeError("factory blew up")
+        client.store.get_inventory()
+    assert [(r.call.operation_id, r.setup, r.cleanup) for r in recorder.records] == [
+        ("addPet", True, False),
+        ("placeOrder", True, False),
+        ("createUser", True, False),
+        ("getPetById", False, False),
+        ("getInventory", False, False),
+    ]
+    assert {r.allure_id for r in recorder.records} == {"PET-14"}
+    recorder.write(tmp_path)
+    assert read_raw_files(tmp_path)[1] == recorder.records
+    assert RecordedCall.from_json({"method": "GET", "path": "/x", "status": 200}).setup is False
+    recorder.in_setup = True
+    recorder.end_test()
+    assert recorder.in_setup is False
 
 
 def test_cleanup_registry_close_inside_cleanup_phase(sut: MockSut) -> None:
@@ -327,6 +360,14 @@ def test_read_raw_files_missing_dir_and_blank_lines(tmp_path: Path) -> None:
 ROOT_CONFTEST = Path(__file__).resolve().parents[1] / "conftest.py"
 
 
+def make_unit_test_file(pytester: pytest.Pytester, name: str, source: str) -> None:
+    """Write a test file under ``unit/``: the real conftest's rule-3 collection check skips that directory
+    (these fixtures test the coverage wiring, not the suite rules; ``test_collection_rules.py`` does)."""
+    unit = pytester.path / "unit"
+    unit.mkdir(exist_ok=True)
+    (unit / f"{name}.py").write_text(textwrap.dedent(source))
+
+
 def run_wired_session(
     pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch, *args: str
 ) -> Callable[[], list[RecordedCall]]:
@@ -336,9 +377,10 @@ def run_wired_session(
     (out / "index.html").write_text("old report")
     monkeypatch.setenv("PETSTORE_COVERAGE_DIR", str(out))
     pytester.makeconftest(ROOT_CONFTEST.read_text())
-    pytester.makepyfile(
-        test_wired=textwrap.dedent(
-            """
+    make_unit_test_file(
+        pytester,
+        "test_wired",
+        """
             import allure
             import httpx
             import pytest
@@ -350,7 +392,7 @@ def run_wired_session(
             def client(api, coverage_recorder):
                 transport = httpx.MockTransport(lambda request: httpx.Response(404, json={}))
                 callbacks = [coverage_recorder] if coverage_recorder else []
-                settings = api.http.settings
+                settings = api.settings
                 with PetstoreClient(settings, transport=transport, response_callbacks=callbacks) as c:
                     yield c
 
@@ -364,8 +406,7 @@ def run_wired_session(
             @pytest.mark.parametrize("n", range(4))
             def test_without_id(client, n):
                 client.user.login_user("u", "pw-value")
-            """
-        )
+            """,
     )
     result = pytester.runpytest_subprocess("-p", "no:cacheprovider", *args)
     result.assert_outcomes(passed=8)
@@ -385,7 +426,7 @@ def test_wired_session_under_xdist(pytester: pytest.Pytester, monkeypatch: pytes
     assert {r.worker for r in records} == {"gw0", "gw1"}
     by_op = {(r.call.operation_id, r.allure_id) for r in records}
     assert by_op == {("getPetById", "PET-03"), ("loginUser", None)}
-    assert all(r.node_id and r.node_id.startswith("test_wired.py::test_") for r in records)
+    assert all(r.node_id and r.node_id.startswith("unit/test_wired.py::test_") for r in records)
     assert "pw-value" not in "".join(p.read_text() for p in out.iterdir())
 
 
@@ -411,9 +452,10 @@ def test_wired_cleanup_fixture_tags_teardown_deletes(
     out = pytester.path / "cov"
     monkeypatch.setenv("PETSTORE_COVERAGE_DIR", str(out))
     pytester.makeconftest(ROOT_CONFTEST.read_text())
-    pytester.makepyfile(
-        test_cleanup_tag=textwrap.dedent(
-            """
+    make_unit_test_file(
+        pytester,
+        "test_cleanup_tag",
+        """
             import allure
             import httpx
             import pytest
@@ -440,10 +482,9 @@ def test_wired_cleanup_fixture_tags_teardown_deletes(
                 cleanup.register_order(5)
                 api.store.get_order_by_id(5)
                 assert False
-            """
-        )
+            """,
     )
-    result = pytester.runpytest_subprocess("-p", "no:cacheprovider", "-p", "no:xdist")
+    result = pytester.runpytest_subprocess("-p", "no:cacheprovider", "-p", "no:xdist", "-p", "no:randomly")
     result.assert_outcomes(passed=1, failed=1)
     records = read_raw_files(out)[1]
     assert [(r.call.operation_id, r.cleanup, r.allure_id) for r in records] == [
@@ -462,6 +503,8 @@ def test_wired_session_without_calls_writes_no_file(
     out = pytester.path / "cov"
     monkeypatch.setenv("PETSTORE_COVERAGE_DIR", str(out))
     pytester.makeconftest(ROOT_CONFTEST.read_text())
-    pytester.makepyfile(test_quiet="def test_no_calls(coverage_recorder):\n    assert coverage_recorder\n")
+    make_unit_test_file(
+        pytester, "test_quiet", "def test_no_calls(coverage_recorder):\n    assert coverage_recorder\n"
+    )
     pytester.runpytest_subprocess("-p", "no:cacheprovider", "-n", "2").assert_outcomes(passed=1)
     assert list(out.iterdir()) == []  # the controller created the directory; no worker wrote a file

@@ -5,7 +5,8 @@
 - :class:`CoverageRecorder` is such a callback. It adds the current pytest node ID and ``allure.id`` to every
   record and writes them, one JSON object per line, to ``reports/coverage/raw-<worker>.jsonl`` at session end.
   Calls made inside :meth:`CoverageRecorder.cleanup_phase` (the ``cleanup`` fixture's teardown) are tagged
-  ``cleanup=True``; the report leaves them out of every metric.
+  ``cleanup=True``, and calls inside :meth:`CoverageRecorder.setup_phase` (the factories, decision C6) are
+  tagged ``setup=True``; the report leaves both out of every metric and shows only their counts.
 - xdist: every worker that recorded something writes its own file (``raw-gw0.jsonl``, ...;
   ``raw-main.jsonl`` without xdist); a worker with no records writes nothing. Only the controller (or a
   non-xdist run) empties the directory at session start (:func:`reset_output_dir`); workers never delete
@@ -25,8 +26,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Literal
 
-ROOT: Final = Path(__file__).resolve().parents[3]
-OUTPUT_DIR: Final = ROOT / "reports" / "coverage"
+from petstore.config import REPO_ROOT
+
+OUTPUT_DIR: Final = REPO_ROOT / "reports" / "coverage"
 """Where the raw files and the report live (``reports/`` is git-ignored)."""
 RAW_PREFIX: Final = "raw-"
 RAW_SUFFIX: Final = ".jsonl"
@@ -111,10 +113,12 @@ class RecordedCall:
     allure_id: str | None = None
     cleanup: bool = False
     """Made by the ``cleanup`` fixture's teardown (``CleanupRegistry``); excluded from all metrics."""
+    setup: bool = False
+    """Made by a factory (``pet_factory``, ...; decision C6); excluded from all metrics."""
 
     def to_json(self) -> dict[str, Any]:
         """The raw-file object: ``method``, ``path``, ``operation_id``, ``status``, ``params``, the test,
-        the worker and ``cleanup``."""
+        the worker, ``cleanup`` and ``setup``."""
         return {
             "method": self.call.method,
             "path": self.call.path_template,
@@ -125,11 +129,13 @@ class RecordedCall:
             "allure_id": self.allure_id,
             "worker": self.worker,
             "cleanup": self.cleanup,
+            "setup": self.setup,
         }
 
     @classmethod
     def from_json(cls, data: Mapping[str, Any]) -> RecordedCall:
-        """Parse one raw-file object (the inverse of :meth:`to_json`; ``cleanup`` defaults to ``False``)."""
+        """Parse one raw-file object (the inverse of :meth:`to_json`; ``cleanup`` and ``setup`` default to
+        ``False``)."""
         params: Mapping[str, list[str]] = data.get("params") or {}
         call = CallRecord(
             method=str(data["method"]).upper(),
@@ -148,6 +154,7 @@ class RecordedCall:
             data.get("node_id"),
             data.get("allure_id"),
             bool(data.get("cleanup", False)),
+            bool(data.get("setup", False)),
         )
 
 
@@ -156,8 +163,8 @@ class CoverageRecorder:
     """A response callback that remembers each call with the test that made it.
 
     Register it on the client (``api.response_callbacks.append(recorder)``), set the test with
-    :meth:`start_test` / :meth:`end_test`, wrap teardown deletes in :meth:`cleanup_phase`, and call
-    :meth:`write` at session end.
+    :meth:`start_test` / :meth:`end_test`, wrap teardown deletes in :meth:`cleanup_phase` and factory calls in
+    :meth:`setup_phase`, and call :meth:`write` at session end.
     """
 
     worker: str = "main"
@@ -166,9 +173,22 @@ class CoverageRecorder:
     allure_id: str | None = None
     in_cleanup: bool = False
     """``True`` inside :meth:`cleanup_phase`: new records are tagged ``cleanup``."""
+    in_setup: bool = False
+    """``True`` inside :meth:`setup_phase`: new records are tagged ``setup``."""
 
     def __call__(self, call: CallRecord) -> None:
-        self.records.append(RecordedCall(call, self.worker, self.node_id, self.allure_id, self.in_cleanup))
+        self.records.append(
+            RecordedCall(call, self.worker, self.node_id, self.allure_id, self.in_cleanup, self.in_setup)
+        )
+
+    @contextmanager
+    def setup_phase(self) -> Iterator[None]:
+        """Tag every call made inside the block as setup (factory calls; still attributed to the test)."""
+        previous, self.in_setup = self.in_setup, True
+        try:
+            yield
+        finally:
+            self.in_setup = previous
 
     @contextmanager
     def cleanup_phase(self) -> Iterator[None]:
@@ -186,7 +206,7 @@ class CoverageRecorder:
     def end_test(self) -> None:
         """Calls outside a test (session fixtures) are recorded without a node ID."""
         self.node_id = self.allure_id = None
-        self.in_cleanup = False
+        self.in_cleanup = self.in_setup = False
 
     @property
     def path(self) -> Path:

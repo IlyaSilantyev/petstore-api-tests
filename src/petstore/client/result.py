@@ -9,6 +9,9 @@ eagerly. Tests choose:
 
 ``result.validate()`` checks the status and body against the spec plus the G1 overrides (rule 6) and returns
 the same ``Result``, so calls chain: ``api.pet.add_pet(pet).validate().parse()``.
+
+XML bodies (``accept=XML``) work with ``validate()`` and ``parse()``: they are mapped to the spec's JSON shape
+first (:mod:`petstore.utils.xml`). ``json()`` stays JSON-only.
 """
 
 from __future__ import annotations
@@ -18,7 +21,8 @@ from typing import Any, Self
 import httpx
 from pydantic import TypeAdapter
 
-from petstore.utils.schema import validate_response
+from petstore.utils.schema import UndocumentedResponse, decode_body, expected_body, validate_response
+from petstore.utils.xml import is_xml
 
 
 class Result[T]:
@@ -64,11 +68,22 @@ class Result[T]:
         return self.raw.json()
 
     def parse(self) -> T:
-        """Validate the JSON body into ``T``; raises ``pydantic.ValidationError`` on bad or non-JSON data."""
-        return self._adapter.validate_json(self.raw.content)
+        """Validate the body into ``T``; raises ``pydantic.ValidationError`` on bad data.
+
+        A JSON body is parsed as is. An XML body is first mapped with the schema the spec (or an override)
+        gives this status, so ``<photoUrls><photoUrl>`` becomes a list and ``<id>1</id>`` an int.
+        """
+        content_type = self.headers.get("content-type")
+        if not is_xml(content_type):
+            return self._adapter.validate_json(self.raw.content)
+        try:
+            schema_ref = expected_body(self.raw.request.method, self.path_template, self.status).schema_ref
+        except UndocumentedResponse:
+            schema_ref = None
+        return self._adapter.validate_python(decode_body(self.raw.content, content_type, schema_ref))
 
     def validate(self) -> Self:
-        """Validate the status and JSON body against the spec and the G1 overrides; return ``self``.
+        """Validate the status and body (JSON or XML) against the spec and the G1 overrides; return ``self``.
 
         Raises ``SchemaViolation`` or ``UndocumentedResponse`` (both ``AssertionError``) from
         :mod:`petstore.utils.schema`. Sets :attr:`validated` on success.

@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any, cast
 
 import allure
@@ -11,8 +13,16 @@ import httpx
 import pytest
 from mock_sut import UNIT_SETTINGS, MockSut
 
+from petstore import errors
 from petstore.client import PetstoreClient
-from petstore.data import CleanupRegistry, CleanupWarning, CreateFailed, ResourceFactory
+from petstore.data import (
+    CleanupRegistry,
+    CleanupWarning,
+    CreateFailed,
+    PreconditionFailed,
+    ReadOnlyEnvironmentError,
+    ResourceFactory,
+)
 from petstore.data.cleanup import Key, Kind
 from petstore.utils.polling import PollTimeoutError
 from petstore.utils.schema import SchemaViolation
@@ -165,7 +175,7 @@ def test_cleanup_fixture_runs_when_the_test_fails(pytester: pytest.Pytester) -> 
             cleanup.register_pet(9)
         """
     )
-    result = pytester.runpytest("-p", "no:cacheprovider", "-p", "no:xdist", "-s")
+    result = pytester.runpytest("-p", "no:cacheprovider", "-p", "no:xdist", "-p", "no:randomly", "-s")
     result.assert_outcomes(failed=1, passed=1, warnings=1)
     result.stdout.fnmatch_lines(["*DELETED [[]7, 9[]]*"])  # pet 7 deleted although its test failed
     result.stdout.fnmatch_lines(["*AssertionError: the real failure*"])
@@ -232,9 +242,18 @@ def test_user_factory_returns_the_model_sent(factory: ResourceFactory, sut: Mock
 
 def test_resource_is_registered_before_a_failing_create(factory: ResourceFactory, sut: MockSut) -> None:
     sut.script = [httpx.Response(500, json={"code": 500, "type": "unknown", "message": "boom"})]
-    with pytest.raises(CreateFailed, match="expected 200"):
+    with pytest.raises(CreateFailed, match="expected 200") as caught:
         factory.pet(id=77)
     assert factory.cleanup.resources == [("pet", 77)]
+    assert not isinstance(caught.value, AssertionError)  # F5: a precondition, never the known issue
+
+
+def test_precondition_errors_are_not_assertion_errors() -> None:
+    for kind in (PreconditionFailed, CreateFailed, ReadOnlyEnvironmentError):
+        assert not issubclass(kind, AssertionError)
+        assert issubclass(kind, PreconditionFailed)
+    assert issubclass(SchemaViolation, AssertionError)  # still an assertion when a test validates itself
+    assert ReadOnlyEnvironmentError is errors.ReadOnlyEnvironmentError  # one class for factories and client
 
 
 def test_create_without_an_id_registers_the_server_id(factory: ResourceFactory, sut: MockSut) -> None:
@@ -245,8 +264,10 @@ def test_create_without_an_id_registers_the_server_id(factory: ResourceFactory, 
 
 def test_factory_validates_the_response(factory: ResourceFactory, sut: MockSut) -> None:
     sut.script = [httpx.Response(200, json={"id": "abc", "name": "x", "photoUrls": []})]
-    with pytest.raises(SchemaViolation):
+    with pytest.raises(PreconditionFailed, match="factory precondition") as caught:
         factory.pet()
+    assert isinstance(caught.value.__cause__, SchemaViolation)
+    assert not isinstance(caught.value, AssertionError)
 
 
 def test_user_factory_needs_a_username(factory: ResourceFactory) -> None:
@@ -342,9 +363,11 @@ def test_public_poll_times_out_after_10_seconds(sut: MockSut, fake: FakeDeleters
     clock = FakeClock()
     with client_for("public", sut) as api:
         factory = ResourceFactory(api, fake.registry(), wait=clock.wait, clock=clock.clock)
-        with pytest.raises(PollTimeoutError, match="readable after create") as caught:
+        with pytest.raises(PreconditionFailed, match="readable after create") as caught:
             factory.pet()
-    assert caught.value.elapsed == pytest.approx(10.0)
+    timeout = caught.value.__cause__
+    assert isinstance(timeout, PollTimeoutError)
+    assert timeout.elapsed == pytest.approx(10.0)
     assert factory.cleanup.resources  # still registered, so teardown deletes it
 
 
@@ -355,10 +378,107 @@ def test_public_poll_validates_the_read(sut: MockSut, fake: FakeDeleters) -> Non
     ]
     with client_for("public", sut) as api:
         factory = ResourceFactory(api, fake.registry())
-        with pytest.raises(SchemaViolation):
+        with pytest.raises(PreconditionFailed) as caught:
             factory.pet(id=5)
+    assert isinstance(caught.value.__cause__, SchemaViolation)
 
 
 def test_explicit_poll_setting_overrides_the_environment(sut: MockSut, fake: FakeDeleters) -> None:
     with client_for("public", sut) as api:
         assert ResourceFactory(api, fake.registry(), poll_after_create=False).poll_after_create is False
+
+
+# Read-only environments (decision C8) and setup tagging (decision C6)
+
+
+def test_factories_refuse_to_write_on_a_read_only_environment(sut: MockSut, fake: FakeDeleters) -> None:
+    settings = UNIT_SETTINGS.model_copy(update={"name": "public", "read_only": True})
+    with PetstoreClient(settings, transport=httpx.MockTransport(sut)) as api:
+        factory = ResourceFactory(api, fake.registry())
+        for create in (factory.pet, factory.order, factory.user):
+            with pytest.raises(ReadOnlyEnvironmentError, match="read_only"):
+                create()
+    assert sut.requests == []  # no call at all
+    assert fake.registry().resources == []
+
+
+def test_every_factory_call_runs_inside_the_setup_phase(api: PetstoreClient, sut: MockSut) -> None:
+
+    depth = {"now": 0, "calls_inside": 0, "calls_outside": 0}
+
+    @contextmanager
+    def phase() -> Iterator[None]:
+        depth["now"] += 1
+        try:
+            yield
+        finally:
+            depth["now"] -= 1
+
+    def count(request: httpx.Request) -> httpx.Response:
+        depth["calls_inside" if depth["now"] else "calls_outside"] += 1
+        if request.method == "GET":
+            return httpx.Response(200, json={"available": 1})
+        if request.url.path.endswith("/user"):
+            return httpx.Response(200, json={"code": 200, "type": "unknown", "message": "1"})
+        return httpx.Response(200, json=pet_json(request))
+
+    sut.handler = count
+    factory = ResourceFactory(api, CleanupRegistry.for_client(api), setup_phase=phase)
+    factory.order()  # creates a pet first
+    factory.user()
+    api.store.get_inventory()  # a test's own call
+    assert (depth["calls_inside"], depth["calls_outside"], depth["now"]) == (3, 1, 0)
+
+
+# F5 in a real run: a broken precondition is not the expected known-issue xfail
+
+
+def test_known_issue_precondition_failure_is_not_an_xfail(pytester: pytest.Pytester) -> None:
+    pytester.makepyfile(
+        """
+        import httpx
+        import pytest
+        from petstore.client import PetstoreClient
+        from petstore.config import Settings
+        from petstore.data import CleanupRegistry, ResourceFactory
+        from petstore.utils.known_issues import known_issue
+
+        SETTINGS = Settings(name="unit", base_url="http://sut.test/api", spec_url="x", allow_fuzzing=False)
+
+        def client(status, body):
+            transport = httpx.MockTransport(lambda request: httpx.Response(status, json=body))
+            return PetstoreClient(SETTINGS, transport=transport)
+
+        @pytest.fixture
+        def broken_pet():
+            with client(500, {"code": 500, "type": "unknown", "message": "boom"}) as api:
+                yield ResourceFactory(api, CleanupRegistry({"pet": lambda key: 200})).pet()
+
+        @known_issue("DEV-15")
+        def test_create_fails_in_the_test_body():
+            with client(500, {"code": 500, "type": "unknown", "message": "boom"}) as api:
+                ResourceFactory(api, CleanupRegistry({"pet": lambda key: 200})).pet()
+
+        @known_issue("DEV-15")
+        def test_create_fails_in_a_fixture(broken_pet):
+            pass
+
+        @known_issue("DEV-15")
+        def test_factory_validation_fails():
+            with client(200, {"id": "abc", "name": "x", "photoUrls": []}) as api:
+                ResourceFactory(api, CleanupRegistry({"pet": lambda key: 200})).pet()
+
+        @known_issue("DEV-15")
+        def test_validate_in_the_test_is_the_expected_xfail():
+            with client(200, {"id": "abc", "name": "x", "photoUrls": []}) as api:
+                api.pet.update_pet({"id": 1, "name": "x", "photoUrls": []}).validate()
+        """
+    )
+    result = pytester.runpytest("-p", "no:cacheprovider", "-p", "no:xdist", "-p", "no:randomly", "-rA")
+    result.assert_outcomes(failed=2, errors=1, xfailed=1)
+    result.stdout.fnmatch_lines(["XFAIL *::test_validate_in_the_test_is_the_expected_xfail - DEV-15*"])
+    result.stdout.fnmatch_lines(["ERROR *::test_create_fails_in_a_fixture*"])  # setup error
+    result.stdout.fnmatch_lines(["FAILED *::test_create_fails_in_the_test_body*"])
+    result.stdout.fnmatch_lines(["FAILED *::test_factory_validation_fails*"])
+    result.stdout.fnmatch_lines(["E * petstore.data.factories.CreateFailed: *"])
+    result.stdout.fnmatch_lines(["E * petstore.errors.PreconditionFailed: factory precondition*"])

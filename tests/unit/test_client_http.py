@@ -11,8 +11,10 @@ import pytest
 from mock_sut import UNIT_SETTINGS, MockSut
 from pydantic import ValidationError
 
-from petstore.client import BaseClient, CallRecord, PetstoreClient
-from petstore.client.base import CONNECT_ERRORS, READ_ERRORS
+import petstore.client as client_package
+from petstore.client import CallRecord, PetstoreClient
+from petstore.client.base import CONNECT_ERRORS, READ_ERRORS, BaseClient
+from petstore.errors import ReadOnlyEnvironmentError
 from petstore.models import Pet
 
 pytestmark = pytest.mark.unit
@@ -118,7 +120,8 @@ def test_max_retries_comes_from_settings() -> None:
     sut.script = [httpx.Response(503)] * 3
     settings = UNIT_SETTINGS.model_copy(update={"max_retries": 0})
     with PetstoreClient(settings, transport=httpx.MockTransport(sut)) as api:
-        assert api.http.max_retries == 0
+        assert api.max_retries == 0
+        assert api.settings is settings
         assert api.pet.get_pet_by_id(1).status == 503
     assert len(sut.requests) == 1
 
@@ -252,3 +255,60 @@ def test_login_result_shows_dev_23(api: PetstoreClient, sut: MockSut) -> None:
 def test_inventory_parses_to_a_dict(api: PetstoreClient, sut: MockSut) -> None:
     sut.script = [httpx.Response(200, json={"available": 3, "sold": 1})]
     assert api.store.get_inventory().parse() == {"available": 3, "sold": 1}
+
+
+def test_the_http_layer_is_private(api: PetstoreClient) -> None:
+    """F10: tests reach the API only through the operations; ``settings`` is public."""
+    assert not hasattr(api, "http")
+    assert not hasattr(api, "request")
+    assert api.settings.name == "unit"
+    for resource in (api.pet, api.store, api.user):
+        assert not any(name in {"request", "http"} for name in dir(resource))
+    assert "BaseClient" not in client_package.__all__
+
+
+# Read-only environments (decision C8): the HTTP layer refuses writes before sending
+
+
+def read_only_client(sut: MockSut) -> PetstoreClient:
+    settings = UNIT_SETTINGS.model_copy(update={"name": "public", "read_only": True})
+    return PetstoreClient(settings, transport=httpx.MockTransport(sut))
+
+
+def test_read_only_environment_refuses_every_write_without_sending(sut: MockSut) -> None:
+    pet = {"name": "x", "photoUrls": []}
+    with read_only_client(sut) as api:
+        writes = [
+            lambda: api.pet.add_pet(pet),
+            lambda: api.pet.update_pet(pet),
+            lambda: api.pet.update_pet_with_form(1, name="y"),
+            lambda: api.pet.delete_pet(1),
+            lambda: api.pet.upload_file(1, file=b"x"),
+            lambda: api.store.place_order({"id": 1}),
+            lambda: api.store.delete_order(1),
+            lambda: api.user.create_user({"username": "u"}),
+            lambda: api.user.create_users_with_array_input([]),
+            lambda: api.user.create_users_with_list_input([]),
+            lambda: api.user.update_user("u", {"username": "u"}),
+            lambda: api.user.delete_user("u"),
+        ]
+        for write in writes:
+            with pytest.raises(ReadOnlyEnvironmentError, match="refused: environment 'public' is read_only"):
+                write()
+    assert sut.requests == []
+    assert not issubclass(ReadOnlyEnvironmentError, AssertionError)
+
+
+def test_read_only_environment_still_sends_reads(sut: MockSut) -> None:
+    with read_only_client(sut) as api:
+        assert api.pet.get_pet_by_id(1).status == 200
+        assert api.store.get_inventory().status == 200
+        assert api.user.login_user("u", "p").status == 200  # GET, no state change
+        assert api.user.logout_user().status == 200
+    assert [request.method for request in sut.requests] == ["GET"] * 4
+
+
+def test_writes_are_sent_when_not_read_only(api: PetstoreClient, sut: MockSut) -> None:
+    assert api.settings.read_only is False
+    api.pet.delete_pet(1)
+    assert sut.last.method == "DELETE"
