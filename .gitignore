@@ -11,3 +11,6 @@ reports/
 .env.*
 .claude/settings.local.json
 .DS_Store
+
+# Agent worktrees (Claude Code isolation)
+.claude/worktrees/

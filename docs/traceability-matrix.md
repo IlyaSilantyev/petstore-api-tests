@@ -1,6 +1,6 @@
 # Traceability matrix (M1.3)
 
-Spec: `openapi/swagger.json` (1.0.9, pinned in M1.2). Catalogue: `docs/test-plan-catalogue.md` section 6 (57 IDs after G1: 52 plus PET-25..28 and USR-14).
+Spec: `openapi/swagger.json` (1.0.9, pinned in M1.2). Catalogue: `docs/test-plan-catalogue.md` section 6 (58 IDs: 52 plus PET-25..28 and USR-14 after G1, and STO-12 after G3).
 
 ## Totals
 
@@ -9,7 +9,7 @@ Spec: `openapi/swagger.json` (1.0.9, pinned in M1.2). Catalogue: `docs/test-plan
 | Operations covered (at least one scenario) | **20/20** |
 | Documented responses mapped to a scenario | **34/36** (N = 36, recounted for 1.0.9 in `docs/spec-diff.md`; 29/36 before G1) |
 | Gaps (documented response, no scenario) | **2** (400 on GET and DELETE /user/{username}: no trigger exists, DEV-26). G1 approved PET-25..28 and USR-14 for the other 5 |
-| Undocumented responses the catalogue expects | **12** |
+| Undocumented responses the catalogue expects | **13** (406 on GET /store/inventory added at G3) |
 | Catalogue IDs that map to nothing documented | **7** (PET-01, PET-03, PET-18, PET-21, PET-23, NFR-01, NFR-02) |
 
 Note: since G1, PET-27 covers the only documented response of POST /pet/{petId} (405), so all 20 operations have
@@ -75,6 +75,7 @@ Codes that catalogue scenarios expect but the spec does not document. M1.4 confi
 | DELETE | /pet/{petId} | 401/403 | PET-21 | Auth matrix; Q7 |
 | POST | /pet/{petId}/uploadImage | 4xx | PET-23 | No file, wrong type, pet does not exist |
 | GET | /store/inventory | 401/403 | STO-11 | Auth matrix (api_key) |
+| GET | /store/inventory | 406 | STO-12 | `Accept: application/xml`; DEV-09 (G3, P-02) |
 | DELETE | /store/order/{orderId} | 200 | STO-09 | DEV-05 |
 | PUT | /user/{username} | 200 | USR-08 | Q2; DEV-06 |
 | DELETE | /user/{username} | 200 | USR-10 | Q2; DEV-07 |
@@ -127,13 +128,14 @@ formally documents every status code, so their actual codes are recorded in M1.4
 | STO-09 | DELETE /store/order/{orderId} 200 (u); GET /store/order/{orderId} 404 | |
 | STO-10 | DELETE /store/order/{orderId} 400, 404 | |
 | STO-11 | GET /store/inventory 200 (401/403 (u)) | |
+| STO-12 | GET /store/inventory 406 (u) | added at G3 |
 | USR-01 | POST /user default; GET /user/{username} 200 | |
 | USR-02 | POST /user default (4xx) | |
 | USR-03 | POST /user/createWithArray default; GET /user/{username} 200 | |
 | USR-04 | POST /user/createWithList default; GET /user/{username} 200 | |
 | USR-05 | GET /user/{username} 200 | |
 | USR-06 | GET /user/{username} 404 | |
-| USR-07 | GET /user/{username} 200, 404 | |
+| USR-07 | GET /user/{username} 200, 404 (whitespace-only: DEV-26) | |
 | USR-08 | PUT /user/{username} 200 (u); GET /user/{username} 200 | |
 | USR-09 | PUT /user/{username} 404 | |
 | USR-10 | DELETE /user/{username} 200 (u), 404; GET /user/{username} 404 | |
