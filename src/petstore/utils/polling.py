@@ -9,7 +9,8 @@ Usage::
     )
 
 The condition is called until it returns something other than ``None`` or ``False``, and that value is
-returned. Assertions are never retried (rule 4): an ``AssertionError`` raised by the condition propagates at
+returned. Assertions are never retried (rule 4): an ``AssertionError`` or a
+:class:`~petstore.errors.ContractError` (e.g. ``UndocumentedResponse``) raised by the condition propagates at
 once, and so does every other exception unless its type is listed in ``ignore``. Waiting goes through the
 injectable ``wait`` and ``clock`` functions, so unit tests run instantly with a fake clock.
 """
@@ -23,6 +24,7 @@ from typing import Final
 
 from pydantic import BaseModel
 
+from petstore.errors import ContractError
 from petstore.utils.attachments import attach_text, mask_json, mask_text
 
 Wait = Callable[[float], object]
@@ -34,6 +36,7 @@ _NEVER_SET: Final = threading.Event()
 """Never set, so ``wait(seconds)`` blocks for exactly the timeout. Safe to share across threads."""
 
 _MAX_VALUE_CHARS: Final = 500
+_NEVER_IGNORED: Final = (AssertionError, ContractError)
 
 
 def default_wait(seconds: float) -> object:
@@ -82,7 +85,8 @@ def poll_until[T](
     - ``interval``: seconds between attempts; the last wait is shortened so the timeout is not overshot.
     - ``description``: what is awaited, for the error message and the Allure attachment.
     - ``ignore``: exception types treated like a ``None`` result (e.g. ``httpx.ReadTimeout``). Must not
-      include ``AssertionError`` or a subclass; an ``AssertionError`` is never caught, even via ``Exception``.
+      include ``AssertionError``, :class:`~petstore.errors.ContractError` or a subclass; neither is ever
+      caught, even via ``Exception`` (an undocumented response is a rule-6 failure, not a transient one).
 
     Every poll is attached to Allure with its description, attempts, elapsed time and outcome.
     """
@@ -90,8 +94,8 @@ def poll_until[T](
         raise ValueError("timeout must be >= 0")
     if interval <= 0:
         raise ValueError("interval must be > 0")
-    if any(issubclass(kind, AssertionError) for kind in ignore):
-        raise ValueError("poll_until never ignores AssertionError (CLAUDE.md rule 4)")
+    if any(issubclass(kind, _NEVER_IGNORED) for kind in ignore):
+        raise ValueError("poll_until never ignores AssertionError or ContractError (CLAUDE.md rule 4)")
 
     started = clock()
     attempts = 0
@@ -103,7 +107,7 @@ def poll_until[T](
             attempts += 1
             try:
                 value = condition()
-            except AssertionError:
+            except _NEVER_IGNORED:
                 raise
             except ignore as error:
                 value, last_error = None, error

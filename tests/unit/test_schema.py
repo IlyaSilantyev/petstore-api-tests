@@ -13,6 +13,7 @@ from mock_sut import MockSut
 from pydantic import TypeAdapter
 
 from petstore.client import PetstoreClient, Result
+from petstore.errors import ContractError
 from petstore.models import Pet
 from petstore.utils.attachments import MASK
 from petstore.utils.schema import (
@@ -290,6 +291,40 @@ def test_the_xml_415_body_validates_too() -> None:
     validate_response(exchange.result("/pet"))
 
 
+M26_XML = "M2.6/xml-responses-local.txt"
+
+
+def test_inventory_xml_406_row_cites_dev09_and_its_evidence() -> None:
+    """M3.1b item 3 (P-02, for STO-12)."""
+    row = find_override("GET", "/store/inventory", 406)
+    assert row is not None
+    assert (row.dev_id, row.schema_ref, row.evidence, row.allow_empty) == (
+        "DEV-09",
+        API_RESPONSE,
+        M26_XML,
+        True,
+    )
+    assert evidence_path(row.evidence).is_file()
+
+
+def test_the_real_inventory_xml_406_validates_and_parses() -> None:
+    exchange = find(M26_XML, "GET", "/store/inventory", 406)
+    assert exchange.headers["Content-Type"] == "application/xml"
+    assert b"<apiResponse><type>unknown</type></apiResponse>" in exchange.body  # root element apiResponse
+    result = exchange.result("/store/inventory", "getInventory")
+    assert result.validate().validated is True
+    assert result.parse() == {"type": "unknown"}
+    assert expected_body("GET", "/store/inventory", 406).source == f"DEV-09 override, {M26_XML}"
+
+
+def test_the_inventory_406_row_still_rejects_a_wrong_xml_body() -> None:
+    body = b'<?xml version="1.0"?><apiResponse><code>x</code></apiResponse>'
+    request = httpx.Request("GET", "http://sut.test/api/store/inventory")
+    response = httpx.Response(406, headers={"Content-Type": "application/xml"}, content=body, request=request)
+    result = Result(response, adapter=_ANY, operation_id="getInventory", path_template="/store/inventory")
+    assert violation(result).json_path == "$.code"
+
+
 def test_dev28_truncated_json_500_has_no_override() -> None:
     for template in ("/user/createWithArray", "/user/createWithList"):
         result = find("M2.6/DEV-28-createWith-malformed-local.txt", "POST", template, 500).result(template)
@@ -381,7 +416,7 @@ def test_login_user_has_no_override() -> None:
         ("POST", "/user/createWithList", 404),
         ("GET", "/user/logout", 404),
         ("GET", "/user/logout", 500),
-        ("GET", "/store/inventory", 406),  # Accept: application/xml (M2.6 evidence); no row
+        ("GET", "/store/inventory", 404),  # only 200 is documented; 406 has a row since M3.1b
         ("GET", "/pet/{petId}", 415),  # no request body, so no 415 row
         ("POST", "/user/createWithArray", 500),  # DEV-28: never an override
     ],
@@ -395,8 +430,19 @@ def test_undocumented_evidence_response_raises() -> None:
     exchange: Exchange = find("Q5-local.txt", "POST", "/pet", 500)
     with pytest.raises(UndocumentedResponse) as caught:
         exchange.result("/pet").validate()
-    assert isinstance(caught.value, AssertionError)
+    assert not isinstance(caught.value, AssertionError)  # M3.1b, Q-17: a known-issue test fails on it
+    assert isinstance(caught.value, ContractError)
     assert "accepted: 200, 400, 405, 415" in str(caught.value)
+
+
+def test_undocumented_response_is_still_attached(monkeypatch: pytest.MonkeyPatch) -> None:
+    """M3.1b: the message and the Allure attachment are unchanged; only the base class moved."""
+    attached: list[tuple[str, str]] = []
+    monkeypatch.setattr(allure, "attach", lambda body, name=None, **_: attached.append((name or "", body)))
+    with pytest.raises(UndocumentedResponse, match="-> 418 is not documented in the spec and has no G1"):
+        validate_response(make_result("GET", "/pet/{petId}", 418, {"code": 418}))
+    assert [name for name, _ in attached] == ["undocumented response: op GET /pet/{petId} -> 418"]
+    assert '"code": 418' in attached[0][1]
 
 
 def test_unknown_operation_raises() -> None:

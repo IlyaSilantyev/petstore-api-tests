@@ -85,7 +85,8 @@ class Result[T]:
     def validate(self) -> Self:
         """Validate the status and body (JSON or XML) against the spec and the G1 overrides; return ``self``.
 
-        Raises ``SchemaViolation`` or ``UndocumentedResponse`` (both ``AssertionError``) from
+        Raises ``SchemaViolation`` (an ``AssertionError``) or ``UndocumentedResponse`` (a
+        ``petstore.errors.ContractError``, so a known-issue test fails on it instead of xfailing) from
         :mod:`petstore.utils.schema`. Sets :attr:`validated` on success.
         """
         validate_response(self)

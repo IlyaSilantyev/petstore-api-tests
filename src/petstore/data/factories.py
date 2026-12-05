@@ -10,11 +10,12 @@ A resource is registered for cleanup **before** the create call when its key is 
 if the call fails after the server stored it (a POST read timeout is not retried).
 
 **Failures are precondition errors, not assertions** (G2 F5). A create that does not answer 200 raises
-:class:`CreateFailed`; a response that fails the schema check, or a read-after-write poll that times out,
-raises :class:`PreconditionFailed` with the ``SchemaViolation`` / ``PollTimeoutError`` as its cause. None of
-them is an ``AssertionError``, so inside a ``known_issue`` test (``xfail(raises=AssertionError)``) a broken
-precondition fails the test instead of counting as the expected deviation. On a ``read_only`` environment
-(``public``, decision C8) every factory raises :class:`ReadOnlyEnvironmentError` before any call.
+:class:`CreateFailed`; a response that fails the schema check (``SchemaViolation`` or
+``UndocumentedResponse``), or a read-after-write poll that times out, raises :class:`PreconditionFailed` with
+that error as its cause. None of them is an ``AssertionError``, so inside a ``known_issue`` test
+(``xfail(raises=AssertionError)``) a broken precondition fails the test instead of counting as the expected
+deviation. On a ``read_only`` environment (``public``, decision C8) every factory raises
+:class:`ReadOnlyEnvironmentError` before any call.
 
 **Coverage** (decision C6): each factory call runs inside ``setup_phase()`` (the coverage recorder's, wired
 by the ``resources`` fixture), so its calls are tagged ``setup`` and left out of every coverage metric.

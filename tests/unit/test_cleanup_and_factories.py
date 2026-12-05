@@ -14,7 +14,7 @@ import pytest
 from mock_sut import UNIT_SETTINGS, MockSut
 
 from petstore import errors
-from petstore.client import PetstoreClient
+from petstore.client import PetstoreClient, Result
 from petstore.data import (
     CleanupRegistry,
     CleanupWarning,
@@ -25,7 +25,7 @@ from petstore.data import (
 )
 from petstore.data.cleanup import Key, Kind
 from petstore.utils.polling import PollTimeoutError
-from petstore.utils.schema import SchemaViolation
+from petstore.utils.schema import SchemaViolation, UndocumentedResponse
 
 pytestmark = pytest.mark.unit
 pytest_plugins = ["pytester"]
@@ -253,6 +253,8 @@ def test_precondition_errors_are_not_assertion_errors() -> None:
         assert not issubclass(kind, AssertionError)
         assert issubclass(kind, PreconditionFailed)
     assert issubclass(SchemaViolation, AssertionError)  # still an assertion when a test validates itself
+    assert issubclass(UndocumentedResponse, errors.ContractError)  # M3.1b, Q-17
+    assert not issubclass(UndocumentedResponse, AssertionError)
     assert ReadOnlyEnvironmentError is errors.ReadOnlyEnvironmentError  # one class for factories and client
 
 
@@ -268,6 +270,22 @@ def test_factory_validates_the_response(factory: ResourceFactory, sut: MockSut) 
         factory.pet()
     assert isinstance(caught.value.__cause__, SchemaViolation)
     assert not isinstance(caught.value, AssertionError)
+
+
+def test_factory_turns_an_undocumented_response_into_a_precondition(
+    factory: ResourceFactory, sut: MockSut, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M3.1b: ``UndocumentedResponse`` is a ``ContractError`` now; the factories still re-raise it."""
+    echo(sut)
+
+    def undocumented(self: Result[Any]) -> Result[Any]:
+        raise UndocumentedResponse("POST /pet -> 200 is not documented")
+
+    monkeypatch.setattr(Result, "validate", undocumented)
+    with pytest.raises(PreconditionFailed, match="factory precondition") as caught:
+        factory.pet()
+    assert isinstance(caught.value.__cause__, UndocumentedResponse)
+    assert not isinstance(caught.value.__cause__, AssertionError)
 
 
 def test_user_factory_needs_a_username(factory: ResourceFactory) -> None:

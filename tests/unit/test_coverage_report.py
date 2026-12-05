@@ -169,7 +169,7 @@ def test_undocumented_accepted_vs_unexpected() -> None:
             rec("DELETE", "/pet/{petId}", 200),  # DEV-04 row
             rec("POST", "/pet/{petId}", 404),  # DEV-03 row
             rec("GET", "/pet/{petId}", 500),  # no row: 5xx stay failures
-            rec("GET", "/store/inventory", 406),  # no row (Accept: application/xml)
+            rec("GET", "/store/inventory", 406),  # Accept: application/xml; DEV-09 row since M3.1b
             rec("POST", "/user/createWithArray", 404),  # covers default: not listed
             rec("POST", "/user", 200),  # covers default: not listed (DEV-08 row not needed)
             rec("GET", "/pet/{petId}", 404),  # documented: not listed
@@ -192,10 +192,11 @@ def test_undocumented_accepted_vs_unexpected() -> None:
     assert rows[("POST", "/pet", 415)].verdict == "accepted (DEV-01)"
     assert rows[("DELETE", "/pet/{petId}", 200)].verdict == "accepted (DEV-04)"
     assert rows[("POST", "/pet/{petId}", 404)].verdict == "accepted (DEV-03)"
-    for key in [("GET", "/pet/{petId}", 500), ("GET", "/store/inventory", 406), ("GET", "/not/in/spec", 200)]:
+    assert rows[("GET", "/store/inventory", 406)].verdict == "accepted (DEV-09)"
+    for key in [("GET", "/pet/{petId}", 500), ("GET", "/not/in/spec", 200)]:
         assert rows[key].verdict == "unexpected"
     assert rows[("GET", "/not/in/spec", 200)].operation_id == "unknownOp"
-    assert (report.accepted_count, report.unexpected_count) == (4, 3)
+    assert (report.accepted_count, report.unexpected_count) == (5, 2)
     assert response(report, "POST", "/user/createWithArray", "default").covered
     assert response(report, "POST", "/user", "default").covered
     assert report.operations_covered == 7  # the unknown path is not a spec operation

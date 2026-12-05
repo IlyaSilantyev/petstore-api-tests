@@ -84,6 +84,7 @@ def _error(dev_id: str, method: str, path: str, status: int, evidence: str = "")
 
 _M26_415: Final = "M2.6/415-text-plain-local.txt"
 _M26_DEV28: Final = "M2.6/DEV-28-createWith-malformed-local.txt"
+_M26_XML: Final = "M2.6/xml-responses-local.txt"
 
 OVERRIDES: Final[tuple[Override, ...]] = (
     # Success responses the spec does not document (G1).
@@ -122,6 +123,9 @@ OVERRIDES: Final[tuple[Override, ...]] = (
     # Truncated JSON -> 500 is DEV-28 and has no row.
     _error("DEV-09", "POST", "/user/createWithArray", 400, _M26_DEV28),
     _error("DEV-09", "POST", "/user/createWithList", 400, _M26_DEV28),
+    # M3.1b (P-02, for STO-12; approved by the owner at G3 on 2026-12-05): getInventory produces JSON only, so
+    # Accept: application/xml -> 406 with an XML <apiResponse><type>unknown</type></apiResponse> body. DEV-09.
+    _error("DEV-09", "GET", "/store/inventory", 406, _M26_XML),
 )
 
 

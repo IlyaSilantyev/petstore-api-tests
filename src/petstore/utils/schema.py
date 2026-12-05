@@ -16,8 +16,11 @@ The body is decoded by its Content-Type: XML (``application/xml``) goes through
 body (F1); anything else must be JSON.
 
 Formats ``int32``, ``int64``, ``date-time`` (RFC 3339, checked here without extra dependencies) and ``email``
-are checked. Both errors are ``AssertionError`` subclasses (they read as test failures) and are attached to
-Allure with the masked body.
+are checked. Both errors are attached to Allure with the masked body and fail the test, but only
+:class:`SchemaViolation` is an ``AssertionError``: :class:`UndocumentedResponse` is a
+:class:`petstore.errors.ContractError`, so inside a ``known_issue`` test (strict
+``xfail(raises=AssertionError)``) an undocumented status is reported as **failed**, not counted as the known
+deviation (M3.1b, Q-17). A known-issue test therefore asserts the status first, then calls ``validate()``.
 
 jsonschema is the validator because no Swagger 2.0 response validator fits (openapi-core 0.23.1 has none;
 it was dropped at the G2 pre-review); see ``docs/progress/M2.3.md``.
@@ -37,6 +40,7 @@ from jsonschema.exceptions import best_match
 from referencing import Registry
 from referencing.jsonschema import DRAFT4
 
+from petstore.errors import ContractError
 from petstore.utils.attachments import attach_text, mask_body
 from petstore.utils.schema_overrides import ERROR_BODY_RULE, OVERRIDES, find_override
 from petstore.utils.spec import SPEC_PATH as SPEC_PATH
@@ -70,8 +74,12 @@ class SchemaViolation(AssertionError):
         )
 
 
-class UndocumentedResponse(AssertionError):
-    """The status is neither documented in the spec nor accepted by a G1 override."""
+class UndocumentedResponse(ContractError):
+    """The status is neither documented in the spec nor accepted by a G1 override.
+
+    Not an ``AssertionError`` (Q-17): a ``known_issue`` test that gets an undocumented status fails instead of
+    xfailing, because the server changed to something no DEV describes.
+    """
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,8 +95,8 @@ class Expectation:
 
 def validate_response(result: Result[Any]) -> None:
     """Validate ``result``'s status and body (JSON, or XML by Content-Type). Raises
-    :class:`UndocumentedResponse` or :class:`SchemaViolation` (both ``AssertionError``); returns ``None`` when
-    the body is valid."""
+    :class:`UndocumentedResponse` (a ``ContractError``) or :class:`SchemaViolation` (an ``AssertionError``);
+    returns ``None`` when the body is valid."""
     method = result.raw.request.method.upper()
     operation = f"{result.operation_id} {method} {result.path_template} -> {result.status}"
     try:

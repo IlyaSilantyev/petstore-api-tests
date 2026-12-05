@@ -1,4 +1,4 @@
-"""``known_issue("DEV-15")``: the marks for a test that hits a documented spec deviation (CLAUDE.md rule 7).
+r"""``known_issue("DEV-15")``: the marks for a test that hits a documented spec deviation (CLAUDE.md rule 7).
 
 Usage::
 
@@ -12,8 +12,11 @@ It applies three marks:
 - ``pytest.mark.known_issue`` (the suite marker, with the DEV-ID as its argument);
 - a **strict** ``xfail`` (``raises=AssertionError``) whose reason holds the DEV title and ticket link. When
   the deviation is fixed the test passes and the strict xfail fails the run (the Test Plan's quarantine
-  policy); an infrastructure error (e.g. ``httpx.ConnectError``) is not an ``AssertionError``, so it fails
-  the test instead of being counted as the known issue;
+  policy); an infrastructure error (e.g. ``httpx.ConnectError``), a factory's ``PreconditionFailed`` and an
+  ``UndocumentedResponse`` from ``validate()`` (a ``petstore.errors.ContractError``, M3.1b) are not
+  assertion errors, so they fail the test instead of being counted as the known issue. A
+  ``SchemaViolation`` is an ``AssertionError`` and does count. So a known-issue test asserts the status first,
+  then calls ``validate()``;
 - an Allure ``issue`` link to the ticket.
 
 ``deviation_link("DEV-01")`` is the link-only variant: just the Allure ``issue`` link, with no marker and
