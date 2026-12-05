@@ -25,14 +25,14 @@ GitHub issue (label `deviation` plus its class); review dates are quarterly.
 | DEV-06 | PUT /user/{username} documents no success response | spec defect | USR-08 | [#9](https://github.com/IlyaSilantyev/petstore-api-tests/issues/9) |
 | DEV-07 | DELETE /user/{username} documents no success response | spec defect | USR-10 | [#10](https://github.com/IlyaSilantyev/petstore-api-tests/issues/10) |
 | DEV-08 | User creates and logout document only `default` | spec defect | USR-01..04, USR-13 | [#11](https://github.com/IlyaSilantyev/petstore-api-tests/issues/11) |
-| DEV-09 | No 4xx response has a schema; error bodies are inconsistent | spec defect | all negative scenarios | [#12](https://github.com/IlyaSilantyev/petstore-api-tests/issues/12) |
+| DEV-09 | No 4xx response has a schema; error bodies are inconsistent | spec defect | all negative scenarios; 415: PET-05, PET-25, STO-06, USR-02, USR-03, USR-04, USR-14; 406: STO-12 | [#12](https://github.com/IlyaSilantyev/petstore-api-tests/issues/12) |
 | DEV-10 | `$ref` sibling `xml` in Pet.tags.items | spec defect | PET-03 | [#13](https://github.com/IlyaSilantyev/petstore-api-tests/issues/13) |
 | DEV-11 | Documented security (api_key, petstore_auth) is not enforced | accept as known issue | PET-21, STO-11 | [#14](https://github.com/IlyaSilantyev/petstore-api-tests/issues/14) |
 | DEV-12 | 11 operations have no description | accept as known issue | none | [#15](https://github.com/IlyaSilantyev/petstore-api-tests/issues/15) |
 | DEV-13 | orderId documented as 1..10; not enforced, and contradicts placeOrder | spec defect | STO-07, STO-08, STO-09, E2E-01 | [#16](https://github.com/IlyaSilantyev/petstore-api-tests/issues/16) |
 | DEV-14 | Non-numeric or overflowing path IDs return 404 with a Java exception, not 400 | product defect | PET-16, STO-08, STO-10, PET-27, PET-28 | [#17](https://github.com/IlyaSilantyev/petstore-api-tests/issues/17) |
 | DEV-15 | PUT /pet creates the pet when it does not exist (no 404) | product defect | PET-08 | [#18](https://github.com/IlyaSilantyev/petstore-api-tests/issues/18) |
-| DEV-16 | Wrong-typed JSON fields return 500 | product defect | PET-05, PET-09, STO-06, USR-02, USR-14 | [#19](https://github.com/IlyaSilantyev/petstore-api-tests/issues/19) |
+| DEV-16 | Wrong-typed JSON fields return 500 | product defect | PET-05, PET-09, PET-25, STO-05, STO-06, USR-02, USR-14 | [#19](https://github.com/IlyaSilantyev/petstore-api-tests/issues/19) |
 | DEV-17 | Pet required fields and status enum are not validated | product defect | PET-04, PET-05, PET-25, PET-27 | [#20](https://github.com/IlyaSilantyev/petstore-api-tests/issues/20) |
 | DEV-18 | Order quantity, status and missing fields are not validated | product defect | STO-05, STO-06 | [#21](https://github.com/IlyaSilantyev/petstore-api-tests/issues/21) |
 | DEV-19 | findByStatus with an invalid or missing status returns 200 [] | accept as known issue | PET-12 | [#22](https://github.com/IlyaSilantyev/petstore-api-tests/issues/22) |
@@ -42,7 +42,7 @@ GitHub issue (label `deviation` plus its class); review dates are quarterly.
 | DEV-23 | GET /user/login body is an object (spec: string); X-Expires-After is not date-time | spec defect | USR-11, USR-13, E2E-01 | [#26](https://github.com/IlyaSilantyev/petstore-api-tests/issues/26) |
 | DEV-24 | PUT /user/{username} creates the user when it does not exist (no 404) | product defect | USR-09 | [#27](https://github.com/IlyaSilantyev/petstore-api-tests/issues/27) |
 | DEV-25 | uploadImage accepts a missing file, any file type and a non-existent pet | product defect | PET-23 | [#28](https://github.com/IlyaSilantyev/petstore-api-tests/issues/28) |
-| DEV-26 | 400 on GET and DELETE /user/{username} cannot be produced | spec defect | NEW-USR-1, NEW-USR-3 | [#29](https://github.com/IlyaSilantyev/petstore-api-tests/issues/29) |
+| DEV-26 | 400 on GET and DELETE /user/{username} cannot be produced | spec defect | USR-07, USR-10 | [#29](https://github.com/IlyaSilantyev/petstore-api-tests/issues/29) |
 | DEV-27 | Collection reads return 500 while pets are written concurrently | product defect | PET-10, PET-13, STO-01, USR-01, USR-10 | [#35](https://github.com/IlyaSilantyev/petstore-api-tests/issues/35) |
 | DEV-28 | createWithArray and createWithList return 500 on malformed JSON (POST /user: 400) | product defect | USR-03, USR-04 | [#37](https://github.com/IlyaSilantyev/petstore-api-tests/issues/37) |
 
@@ -128,7 +128,7 @@ Counts: 28 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the o
 - Ticket: [#11](https://github.com/IlyaSilantyev/petstore-api-tests/issues/11)        - Review date: 2027-03-03
 
 ### DEV-09: No 4xx response has a schema; error bodies are inconsistent
-- Operation: all 20 operations        - Scenario IDs: PET-04, PET-05, PET-08, PET-09, PET-12, PET-15, PET-16, PET-18, PET-20, PET-23, STO-05, STO-06, STO-08, STO-10, USR-02, USR-06, USR-09, USR-12
+- Operation: all 20 operations        - Scenario IDs: PET-04, PET-05, PET-08, PET-09, PET-12, PET-15, PET-16, PET-18, PET-20, PET-23, PET-25, STO-05, STO-06, STO-08, STO-10, STO-12, USR-02, USR-03, USR-04, USR-06, USR-09, USR-12, USR-14 (415: PET-05, PET-25, STO-06, USR-02, USR-03, USR-04, USR-14; 406: STO-12; both G3)
 - Spec says: 23 of 36 documented responses (every 400/404/405) have no `schema`
 - Actual (local): three shapes: not-found lookups `{"code":1,"type":"error","message":"Pet not found"}`; other errors
   `{"code":<status>,"type":"unknown","message":...}`; DELETE /pet and DELETE /user 404 → **empty body**
@@ -199,7 +199,7 @@ Counts: 28 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the o
 - Actual (public): GET /pet/abc → same 404 and message
 - Evidence: docs/evidence/M1.4/PET-16-getpet-ids-local.txt, PET-16-getpet-ids-public.txt, STO-09-10-delete-order-local.txt, PET-17-18-formupdate-local.txt
 - Class: product defect (wrong status and leaks an internal exception)
-- Test impact: assert 400, marked known_issue; also assert the body does not contain "Exception" (known_issue)
+- Test impact: assert 400, marked known_issue; also assert the body does not contain "Exception" (known_issue). Exception (G3, P-11): POST /pet/{petId} (PET-27) asserts 405, its only documented error
 - Ticket: [#17](https://github.com/IlyaSilantyev/petstore-api-tests/issues/17)        - Review date: 2027-03-03
 
 ### DEV-15: PUT /pet creates the pet when it does not exist (no 404)
@@ -214,7 +214,7 @@ Counts: 28 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the o
 
 ### DEV-16: Wrong-typed JSON fields return 500
 - Operation: POST /pet, PUT /pet, POST /store/order, POST /user, PUT /user/{username}
-- Scenario IDs: PET-05, PET-09, STO-06, USR-02, USR-14
+- Scenario IDs: PET-05, PET-09, PET-25, STO-05, STO-06, USR-02, USR-14
 - Spec says: 405 (POST /pet), 400 (PUT /pet, POST /store/order, PUT /user), `default` (POST /user)
 - Actual (local): `"id":"abc"`, int64 overflow id, `"name":123`, `"quantity":"many"` → `500 {"code":500,"type":"unknown","message":"something bad happened"}`
   (malformed JSON, by contrast, → 400 "bad input")   - Actual (public): not probed (write)
@@ -316,7 +316,7 @@ Counts: 28 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the o
 - Ticket: [#28](https://github.com/IlyaSilantyev/petstore-api-tests/issues/28)        - Review date: 2027-03-03
 
 ### DEV-26: 400 on GET and DELETE /user/{username} cannot be produced
-- Operation: GET /user/{username}, DELETE /user/{username}        - Scenario IDs: NEW-USR-1, NEW-USR-3
+- Operation: GET /user/{username}, DELETE /user/{username}        - Scenario IDs: USR-07, USR-10 (G3: whitespace-only username → 404, `deviation_link`; NEW-USR-1/3 dropped at G1)
 - Spec says: `400 Invalid username supplied`   - Actual (local): whitespace-only and percent-encoded special usernames
   → 404 (GET with error body, DELETE empty)   - Actual (public): not probed
 - Evidence: docs/evidence/M1.4/USR-400-probes-local.txt

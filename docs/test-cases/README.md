@@ -1,8 +1,9 @@
 # Test-case specs (M3.1)
 
-Specs for all 57 catalogue IDs (`docs/test-plan-catalogue.md` section 6). The test-implementer agents code from these
+Specs for all 58 catalogue IDs (57, plus STO-12 added at G3) (`docs/test-plan-catalogue.md` section 6). The test-implementer agents code from these
 files without asking questions: M3.2 `pet.md`, M3.3 `store.md`, M3.4 `user.md`, M3.5 `e2e-nfr.md` (E2E only; NFR is
-M4). Status: **draft for G3** (owner approval pending).
+M4). Status: **approved at G3 (2026-12-05)** with P-01..P-11; see "G3 decisions" below. M3.2–M3.4 start after
+the framework step M3.1b (`local_only` marker, `UndocumentedResponse` no longer an `AssertionError`, the 406 row).
 
 Sources: `openapi/swagger.json` (1.0.9), `docs/known-deviations.md` (28 DEVs; "Actual" and "Test impact" are
 binding), `docs/test-writing-guide.md` (G2 rules), `docs/evidence/`, `src/petstore/utils/schema_overrides.py`,
@@ -54,6 +55,7 @@ Markers: `S` smoke, `R` regression, `N` negative, `E` e2e, `KI` known_issue, `W`
 | STO-09 | Delete an order, then GET | P1 | (smoke only) S W | - | M2.5 (done; no M3 test) | yes |
 | STO-10 | Delete twice; non-numeric ID | P2 | N W KI | DEV-14 (1) | M3.3 | no |
 | STO-11 | Inventory api_key absent, valid, invalid | P2 | N KI RO | DEV-11 (2) | M3.3 | no |
+| STO-12 | Inventory with `Accept: application/xml` → 406 | P3 | N RO | - | M3.3 | no |
 | USR-01 | Create a user with all fields, then GET | P1 | R W | - | M3.4 | yes |
 | USR-02 | POST /user invalid bodies | P1 | R N W KI | DEV-16 (1) | M3.4 | no |
 | USR-03 | createWithArray 1 and 5; invalid bodies | P2 | R N W KI | DEV-28 (2) | M3.4 | no |
@@ -106,7 +108,7 @@ pets** (DEV-17) never carry `available`, `pending` or `sold`: no status, or `f"q
 refuse are plain mappings or `str` (sent as-is).
 
 **C7 Shared collections** (findByStatus, findByTags, inventory): assert our own data's presence/absence and per-item
-rules, **never counts**. Only exception: STO-02 (local only, `WORKERS=1` guard, exact before/after rule).
+rules, **never counts**. Only exception: STO-02 (`local_only` marker, `WORKERS=1` guard, exact before/after rule).
 
 **C8 One worker (DEV-27).** M3 suites run with `WORKERS=1`. No spec depends on parallel execution, and every test
 stays parallel-safe (own data, no shared IDs). A 500 on a collection read is never retried (rule 4) and is not a
@@ -117,7 +119,7 @@ must be rejected (DEV-15, 17, 18, 24 store them anyway). A server-generated id i
 response, before any assertion.
 
 **C10 Public.** `writes` tests are skipped on `public` at collection. Read-only tests that are meaningful for the M5
-public monitor: PET-12, PET-15, PET-16, PET-26, STO-01 (smoke), STO-08, STO-11, USR-06, USR-07 T2, USR-12 T2,
+public monitor: PET-12, PET-15, PET-16, PET-26, STO-01 (smoke), STO-08, STO-11, STO-12, USR-06, USR-07 T2, USR-12 T2,
 USR-13 T2. STO-07 T1 is read-only but local only (seed data). Known-issue rows xfail there too (DEV-11, 13, 14, 19, 22
 were confirmed on public).
 
@@ -128,8 +130,9 @@ were confirmed on public).
 XML`). `validate()` and `parse()` decode by Content-Type; compare parsed values, never element names (DEV-10).
 
 **C13 Strict xfail.** When a DEV is fixed, the spec assertion passes and the strict xfail fails the run (XPASS): the
-intended signal. Caveat: if a fix answers a status with no documented/override entry, `validate()` raises
-`UndocumentedResponse` (an `AssertionError`) and the test still xfails (Q-17).
+intended signal. Since M3.1b (Q-17), `UndocumentedResponse` is **not** an `AssertionError`: if a fix answers a status with no
+documented or override entry, the known-issue test **fails** instead of xfailing. So in a known-issue test, assert
+the status first, then call `validate()`.
 
 **C14 Smoke-covered rows.** Rows marked "smoke: do not re-implement" exist in `tests/smoke/`; the implementer adds only
 the other rows, in `tests/<resource>/`.
@@ -205,9 +208,27 @@ as JSON numbers).
 - **Q-18** PET-11: the spec's description says "comma separated strings" while `collectionFormat` is `multi`; the
   client sends `multi` (G1). No csv row is specified (csv gives the union today, E: PET-11-multistatus-local).
 
+## G3 decisions (owner, 2026-12-05)
+
+- **P-01..P-11 accepted** as written (P-04 with the seed-order rows; P-02 with a 406 override row citing DEV-09).
+  Applied by the lead to the catalogue, `docs/known-deviations.md` and `docs/traceability-matrix.md`.
+- **Q-01, Q-06, Q-11:** accepted. Unprobed rows follow the spec; the implementer saves first-run evidence under
+  `docs/evidence/M3.x/` and stops and reports on any disagreement (C15).
+- **Q-02:** a `local_only` marker (M3.1b) replaces the `settings.name` guards in STO-02 and STO-07 T1. STO-02 keeps
+  its worker-count guard.
+- **Q-08:** keep the DEV-11 table; the OAuth2 note stays in PET-21.
+- **Q-09:** PET-27 asserts the spec's 405 (P-11).
+- **Q-15:** no extra login-body known-issue tests; USR-11 T2 covers it once.
+- **Q-16:** NFR-01's design is settled in M4.
+- **Q-17:** fixed in the framework (M3.1b): `UndocumentedResponse` is no longer an `AssertionError` (C13). No
+  401/403 or uploadFile 4xx rows; C5 stays.
+- **Q-18:** keep `multi` (DEV-20, G1).
+- Other questions (Q-03..Q-05, Q-07, Q-10, Q-12..Q-14): the spec writer's suggestion stands; unprobed rows are
+  covered by the Q-01 rule.
+
 ## Status
 
-- **IDs specified: 57/57.** 52 get M3 tests (PET 27, STO 9, USR 14, E2E 2); 3 are fully covered by existing smoke
+- **IDs specified: 58/58.** 53 get M3 tests (PET 27, STO 10, USR 14, E2E 2; STO-12 added at G3); 3 are fully covered by existing smoke
   tests (PET-13, STO-01, STO-09; P-06); NFR-01 and NFR-02 are specified for M4.
 - **Counts by marker (IDs whose specified tests carry it; smoke = existing tests plus NFR-01):**
 
@@ -215,11 +236,11 @@ as JSON numbers).
   | --- | --- |
   | `smoke` | 11 (10 existing + NFR-01 in M4) |
   | `regression` | 26 |
-  | `negative` | 29 |
+  | `negative` | 30 |
   | `e2e` | 2 |
   | `known_issue` | 25 IDs, 64 rows/tests |
   | `writes` | 45 IDs with an M3 write test (+ PET-13, STO-09 smoke) |
-  | read-only | 12 IDs with a read-only test (11 public-meaningful, C10; STO-07 T1 local only) |
+  | read-only | 13 IDs with a read-only test (12 public-meaningful, C10; STO-07 T1 local only) |
 
 - **known_issue rows/tests by DEV (64 in total, 15 DEVs):**
 

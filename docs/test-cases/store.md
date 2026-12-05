@@ -1,4 +1,4 @@
-# Test cases: Store (STO-01 .. STO-11)
+# Test cases: Store (STO-01 .. STO-12)
 
 Implemented in **M3.3** (`tests/store/`). Read `docs/test-cases/README.md` first (conventions C1..C15, constants
 `K.*`). Client: `api.store.*` (`src/petstore/client/store.py`); orders are built with
@@ -28,12 +28,10 @@ approved. Public: meaningful (the smoke test runs there; E: Q7-public).
 | --- | --- | --- | --- | --- |
 | P2 | Round-trip | `regression`, `writes`; `deviation_link("DEV-02")` | `api`, `pet_factory`, `settings` | no |
 
-This is the **only** spec that asserts a count on a shared collection (C7), so it carries two guards, evaluated at
-the start of the test body:
+This is the **only** spec that asserts a count on a shared collection (C7), so it carries two guards:
 
-1. `if settings.name != "local": pytest.skip("STO-02 is local only: inventory counts are shared")`
-   (the `writes` marker already skips it on `public`; the guard keeps it local-only for any future environment).
-2. `if os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1") != "1": pytest.skip("STO-02 needs WORKERS=1 (DEV-27, exact counts)")`.
+1. `@pytest.mark.local_only` (M3.1b, G3 Q-02): skipped on every environment except `local`.
+2. At the start of the test body, `if os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1") != "1": pytest.skip("STO-02 needs WORKERS=1 (DEV-27, exact counts)")`.
 
 With one worker, tests run one at a time in random order and each test's cleanup finishes in its own teardown, so
 **no other test writes between steps 2 and 4**. The rule below is therefore exact, not a lower bound.
@@ -167,8 +165,7 @@ STO-05-06-order-invalid-local, M2.6/415-text-plain-local.
 Spec: `orderId` `minimum: 1, maximum: 10` → 200 when the order exists. IDs 1 and 10 exist only as the image's
 **seed orders**; tests never create orders with those IDs (rule 5: random IDs). So:
 
-**T1 `test_get_seed_order_at_boundary`** (`regression`; read-only; **local only**:
-`if settings.name != "local": pytest.skip("seed orders 1 and 10 exist only in the local image")`).
+**T1 `test_get_seed_order_at_boundary`** (`regression`; read-only; **local only**: `@pytest.mark.local_only`, because seed orders 1 and 10 exist only in the local image).
 - **When** `api.store.get_order_by_id(<row>)`. **Then** `status == 200`; `validate()`; `parse().id == <row>`.
 
 | Row | orderId | Expected | DEV |
@@ -253,3 +250,19 @@ C5 manual error-body rule instead of `validate()`.
 | `valid` | `settings.api_key` (`special-key`) | 200; `validate()` | 200 | none (passes) |
 
 Public: meaningful (E: Q7-public, no key → 200). E: Q7-local.
+
+## STO-12: GET /store/inventory with `Accept: application/xml` → 406 (added at G3, P-02)
+
+| Priority | Technique | Markers | Fixtures | Smoke test |
+| --- | --- | --- | --- | --- |
+| P3 | Negative (content negotiation) | `negative`; **read-only** | `api` | no |
+
+getInventory `produces` only `application/json`, so a request that accepts only XML must be refused with 406. The 406
+is undocumented and accepted under DEV-09 by the override row added in M3.1b (evidence
+`docs/evidence/M2.6/xml-responses-local.txt`: `406`, XML body `<apiResponse><type>unknown</type></apiResponse>`).
+
+- **When** `api.store.get_inventory(accept=XML)` (`from petstore.client import XML`).
+- **Then** `status == 406`, then `validate()` (decodes the XML body by Content-Type; an empty body is also accepted).
+  Do not assert `type` or `message` values (C4).
+
+No variants. Public: meaningful (read-only), not probed on public; if the first public run differs, report it (C15).
