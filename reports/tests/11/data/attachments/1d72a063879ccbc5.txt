@@ -1,0 +1,28 @@
+GET http://localhost:8080/api/user/qa_db11c559_9ca46608%40example  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+
+(empty body)
+
+<- 200 OK  (1 ms)
+date: Sun, 06 Dec 2026 22:03:45 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 2499203335974443795,
+  "username": "qa_db11c559_9ca46608@example",
+  "firstName": "Rachel",
+  "lastName": "Myers",
+  "email": "alyssa33@example.org",
+  "password": "***",
+  "phone": "634.451.1236x4204",
+  "userStatus": 0
+}

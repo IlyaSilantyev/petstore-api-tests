@@ -1,0 +1,55 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 257
+
+{
+  "id": 3211900016835103135,
+  "category": {
+    "id": 8054114362332159956,
+    "name": "pull"
+  },
+  "name": "qa_db11c559_sabrina",
+  "photoUrls": [
+    "https://picsum.photos/300/763"
+  ],
+  "tags": [
+    {
+      "id": 3914229385039182339,
+      "name": "qa_db11c559_1244ed8c"
+    }
+  ],
+  "status": "available"
+}
+
+<- 200 OK  (3 ms)
+date: Sun, 06 Dec 2026 22:03:44 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 3211900016835103135,
+  "category": {
+    "id": 8054114362332159956,
+    "name": "pull"
+  },
+  "name": "qa_db11c559_sabrina",
+  "photoUrls": [
+    "https://picsum.photos/300/763"
+  ],
+  "tags": [
+    {
+      "id": 3914229385039182339,
+      "name": "qa_db11c559_1244ed8c"
+    }
+  ],
+  "status": "available"
+}

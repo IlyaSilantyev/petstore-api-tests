@@ -1,0 +1,71 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 374
+
+{
+  "id": 153869991636792654,
+  "category": {
+    "id": 2170586578192410811,
+    "name": "risk"
+  },
+  "name": "qa_db11c559_edward",
+  "photoUrls": [
+    "https://picsum.photos/688/19"
+  ],
+  "tags": [
+    {
+      "id": 7152319665975308803,
+      "name": "qa_db11c559_715a5799"
+    },
+    {
+      "id": 3491103015835748916,
+      "name": "qa_db11c559_8e3a1d41"
+    },
+    {
+      "id": 4925980106523214362,
+      "name": "qa_db11c559_bb4e356f"
+    }
+  ],
+  "status": "pending"
+}
+
+<- 200 OK  (1 ms)
+date: Sun, 06 Dec 2026 22:03:46 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 153869991636792654,
+  "category": {
+    "id": 2170586578192410811,
+    "name": "risk"
+  },
+  "name": "qa_db11c559_edward",
+  "photoUrls": [
+    "https://picsum.photos/688/19"
+  ],
+  "tags": [
+    {
+      "id": 7152319665975308803,
+      "name": "qa_db11c559_715a5799"
+    },
+    {
+      "id": 3491103015835748916,
+      "name": "qa_db11c559_8e3a1d41"
+    },
+    {
+      "id": 4925980106523214362,
+      "name": "qa_db11c559_bb4e356f"
+    }
+  ],
+  "status": "pending"
+}

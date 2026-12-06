@@ -1,0 +1,199 @@
+GET http://localhost:8080/api/pet/findByStatus?status=available  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+
+(empty body)
+
+<- 200 OK  (1 ms)
+date: Sun, 06 Dec 2026 22:03:45 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+[
+  {
+    "id": 1,
+    "category": {
+      "id": 2,
+      "name": "Cats"
+    },
+    "name": "Cat 1",
+    "photoUrls": [
+      "url1",
+      "url2"
+    ],
+    "tags": [
+      {
+        "id": 1,
+        "name": "tag1"
+      },
+      {
+        "id": 2,
+        "name": "tag2"
+      }
+    ],
+    "status": "available"
+  },
+  {
+    "id": 2,
+    "category": {
+      "id": 2,
+      "name": "Cats"
+    },
+    "name": "Cat 2",
+    "photoUrls": [
+      "url1",
+      "url2"
+    ],
+    "tags": [
+      {
+        "id": 1,
+        "name": "tag2"
+      },
+      {
+        "id": 2,
+        "name": "tag3"
+      }
+    ],
+    "status": "available"
+  },
+  {
+    "id": 4,
+    "category": {
+      "id": 1,
+      "name": "Dogs"
+    },
+    "name": "Dog 1",
+    "photoUrls": [
+      "url1",
+      "url2"
+    ],
+    "tags": [
+      {
+        "id": 1,
+        "name": "tag1"
+      },
+      {
+        "id": 2,
+        "name": "tag2"
+      }
+    ],
+    "status": "available"
+  },
+  {
+    "id": 7,
+    "category": {
+      "id": 4,
+      "name": "Lions"
+    },
+    "name": "Lion 1",
+    "photoUrls": [
+      "url1",
+      "url2"
+    ],
+    "tags": [
+      {
+        "id": 1,
+        "name": "tag1"
+      },
+      {
+        "id": 2,
+        "name": "tag2"
+      }
+    ],
+    "status": "available"
+  },
+  {
+    "id": 8,
+    "category": {
+      "id": 4,
+      "name": "Lions"
+    },
+    "name": "Lion 2",
+    "photoUrls": [
+      "url1",
+      "url2"
+    ],
+    "tags": [
+      {
+        "id": 1,
+        "name": "tag2"
+      },
+      {
+        "id": 2,
+        "name": "tag3"
+      }
+    ],
+    "status": "available"
+  },
+  {
+    "id": 9,
+    "category": {
+      "id": 4,
+      "name": "Lions"
+    },
+    "name": "Lion 3",
+    "photoUrls": [
+      "url1",
+      "url2"
+    ],
+    "tags": [
+      {
+        "id": 1,
+        "name": "tag3"
+      },
+      {
+        "id": 2,
+        "name": "tag4"
+      }
+    ],
+    "status": "available"
+  },
+  {
+    "id": 10,
+    "category": {
+      "id": 3,
+      "name": "Rabbits"
+    },
+    "name": "Rabbit 1",
+    "photoUrls": [
+      "url1",
+      "url2"
+    ],
+    "tags": [
+      {
+        "id": 1,
+        "name": "tag3"
+      },
+      {
+        "id": 2,
+        "name": "tag4"
+      }
+    ],
+    "status": "available"
+  },
+  {
+    "id": 4834359632708588317,
+    "category": {
+      "id": 6965305392873345664,
+      "name": "page"
+    },
+    "name": "qa_db11c559_jodi",
+    "photoUrls": [
+      "https://dummyimage.com/703x207"
+    ],
+    "tags": [
+      {
+        "id": 2872277528556694728,
+        "name": "qa_db11c559_f71c7de8"
+      }
+    ],
+    "status": "available"
+  }
+]
