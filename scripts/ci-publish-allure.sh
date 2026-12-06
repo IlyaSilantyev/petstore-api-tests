@@ -18,11 +18,14 @@
 #     2. Clone the Pages branch (depth 1). History: reports/<report>/latest/history, trimmed to KEEP_RUNS - 1
 #        entries, so the new report holds at most KEEP_RUNS runs.
 #     3. `allure generate`. 4. Copy the report to reports/<report>/<RUN_NUMBER>/ and reports/<report>/latest/
-#        (latest only moves forward), keep the KEEP_RUNS newest run folders, rewrite the index pages, commit.
+#        (latest only moves forward), keep the KEEP_FOLDERS newest run folders, rewrite the index pages, commit.
+#        The trend lives in latest/history, so it covers KEEP_RUNS runs while only KEEP_FOLDERS full reports stay
+#        on the site (~13 MB each); older runs are visible in the trend only.
 #     5. Push; when the push is rejected, fetch and rebase (on a conflict: reset to the remote branch and apply
 #        again). At most 3 attempts. Never a force-push (CLAUDE.md rule 9).
 #
-# Environment for publish: RUN_NUMBER (required); RUN_URL; KEEP_RUNS (20); PAGES_BRANCH (gh-pages);
+# Environment for publish: RUN_NUMBER (required); RUN_URL; KEEP_RUNS (20, history trend length, >= 2);
+# KEEP_FOLDERS (5, numbered run folders kept per report, >= 1); PAGES_BRANCH (gh-pages);
 # PAGES_REMOTE (default $GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git); PAGES_URL (default
 # https://<owner>.github.io/<repo>); PUBLISH_TOKEN (the job's github.token: sent as an HTTP header through
 # GIT_CONFIG_* variables, never written to disk or printed); ALLURE (the CLI, default `allure`); WORK_DIR
@@ -147,8 +150,10 @@ write_report_index() {
     printf '<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"><title>%s: Allure reports</title></head>\n' \
       "$(html_escape "$report")"
     printf '<body>\n<h1>Allure reports: %s</h1>\n' "$(html_escape "$report")"
-    printf '<p><a href="latest/">Latest report</a> (with history over the last %s runs). <a href="../../">All reports</a></p>\n' \
+    printf '<p><a href="latest/">Latest report</a> (its trend covers the last %s runs). <a href="../../">All reports</a></p>\n' \
       "$KEEP_RUNS"
+    printf '<p>Full reports are kept for the newest %s runs; older runs are visible in the trend only.</p>\n' \
+      "$KEEP_FOLDERS"
     printf '<ul>\n'
     while read -r run; do
       [[ -n "$run" ]] || continue
@@ -191,9 +196,9 @@ apply_report() {
   fi
   while read -r old; do
     [[ -n "$old" ]] || continue
-    echo "ci-publish-allure: pruning reports/$report/$old (keeping the newest $KEEP_RUNS runs)"
+    echo "ci-publish-allure: pruning reports/$report/$old (keeping the newest $KEEP_FOLDERS run folders)"
     rm -rf "reports/${report:?}/$old"
-  done < <(run_folders "$report" | tail -n +"$((KEEP_RUNS + 1))")
+  done < <(run_folders "$report" | tail -n +"$((KEEP_FOLDERS + 1))")
   write_report_index "$report"
   write_root_index
   touch .nojekyll
@@ -224,6 +229,8 @@ cmd_publish() {
   [[ "$run" =~ ^[0-9]+$ ]] || die "RUN_NUMBER must be a number (got '$run')"
   KEEP_RUNS="${KEEP_RUNS:-20}"
   [[ "$KEEP_RUNS" =~ ^[0-9]+$ && "$KEEP_RUNS" -ge 2 ]] || die "KEEP_RUNS must be a number >= 2"
+  KEEP_FOLDERS="${KEEP_FOLDERS:-5}"
+  [[ "$KEEP_FOLDERS" =~ ^[0-9]+$ && "$KEEP_FOLDERS" -ge 1 ]] || die "KEEP_FOLDERS must be a number >= 1"
   command -v jq >/dev/null || die "jq is required"
   local branch="${PAGES_BRANCH:-gh-pages}"
   local remote="${PAGES_REMOTE:-}"
@@ -373,7 +380,8 @@ cmd_publish() {
       # shellcheck disable=SC2016 # the backticks are Markdown code spans, not command substitution
       printf 'Published to `%s` as `reports/%s/%s/` (%s results). GitHub Pages deploys it within a few minutes; ' \
         "$branch" "$report" "$run" "$count"
-      printf 'history covers the last %s runs.\n' "$KEEP_RUNS"
+      printf 'the trend covers the last %s runs; full reports are kept for the newest %s.\n' \
+        "$KEEP_RUNS" "$KEEP_FOLDERS"
     } >>"$GITHUB_STEP_SUMMARY"
   fi
 }

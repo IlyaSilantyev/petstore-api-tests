@@ -149,7 +149,13 @@ def test_publish_never_runs_on_pull_requests_and_never_gates(tests_yml: dict[str
 def test_nightly_publishes_local_and_public_into_separate_reports(nightly: dict[str, Any]) -> None:
     publish = nightly["jobs"]["publish"]
     assert publish["needs"] == ["plan", "local", "contract-explore", "public"]
-    assert "publish" not in nightly["jobs"]["notify"]["needs"]
+    notify = nightly["jobs"]["notify"]
+    assert notify["needs"][-1] == "publish"
+    # A failed publish (failure only, not cancelled) opens or updates the ci-failure issue.
+    assert "needs.publish.result == 'failure'" in notify["if"]
+    assert "needs.publish.result == 'failure'" in notify["steps"][1]["if"]
+    assert "ci-failure" in notify["steps"][1]["run"]
+    assert "cancelled\"]'), needs.publish" not in str(notify)
     runs = [s["run"] for s in publish["steps"] if "run" in s]
     assert [r.split()[2] for r in runs] == ["nightly", "nightly-public"]
     assert "nightly-local-attempt" in runs[0]
@@ -220,7 +226,7 @@ def test_gating_and_non_gating_jobs(nightly: dict[str, Any]) -> None:
     for stage in ("make smoke", "make regression", "--fail-under-operations 100", "make drift"):
         assert stage in local_runs
     notify = jobs["notify"]
-    assert notify["needs"] == ["plan", "local", "contract-explore", "public"]
+    assert notify["needs"] == ["plan", "local", "contract-explore", "public", "publish"]
     assert "github.event_name == 'schedule'" in notify["if"]
     labels = [step["run"].split()[1] for step in notify["steps"] if "run" in step]
     assert labels == ["ci-failure", "public-monitor"]

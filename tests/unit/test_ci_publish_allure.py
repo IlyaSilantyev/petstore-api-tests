@@ -134,6 +134,7 @@ def publish(
     run: int,
     *artifacts: Path,
     keep: int | None = None,
+    folders: int | None = None,
     race: str | None = None,
     extra: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
@@ -154,6 +155,8 @@ def publish(
     }
     if keep is not None:
         env["KEEP_RUNS"] = str(keep)
+    if folders is not None:
+        env["KEEP_FOLDERS"] = str(folders)
     if race is not None:
         env["STUB_RACE"] = race
     return subprocess.run(
@@ -308,20 +311,56 @@ def test_history_is_trimmed_so_the_report_holds_keep_runs(repo: Repo) -> None:
 # Pruning and latest
 
 
-def test_only_the_newest_keep_runs_folders_remain(repo: Repo) -> None:
+def test_only_the_newest_keep_folders_run_folders_remain(repo: Repo) -> None:
     files = {f"reports/tests/{n}/index.html": str(n) for n in range(1, 23)}
     files["reports/tests/latest/index.html"] = "22"
     files["reports/nightly/5/index.html"] = "other report, untouched"
     seed_branch(repo, files)
-    proc = ok(publish(repo, "tests", 23, artifact(repo.tmp, "a", 1), keep=20))
-    assert "pruning reports/tests/1 " in proc.stdout
-    assert "pruning reports/tests/3 " in proc.stdout
+    proc = ok(publish(repo, "tests", 23, artifact(repo.tmp, "a", 1), keep=20, folders=5))
+    assert "pruning reports/tests/1 (keeping the newest 5 run folders)" in proc.stdout
+    assert "pruning reports/tests/18 " in proc.stdout
     site = repo.checkout()
-    assert runs(site, "tests") == list(range(4, 24))
+    assert runs(site, "tests") == list(range(19, 24))
+    assert (site / "reports" / "tests" / "latest" / "index.html").exists()
     assert runs(site, "nightly") == [5]
     index = (site / "reports" / "tests" / "index.html").read_text()
-    assert index.index('href="23/"') < index.index('href="4/"')
-    assert 'href="3/"' not in index
+    assert index.index('href="23/"') < index.index('href="19/"')
+    assert 'href="18/"' not in index
+    assert "older runs are visible in the trend only" in index
+
+
+def test_default_trend_holds_20_runs_while_only_5_folders_remain(repo: Repo) -> None:
+    old = [{"buildOrder": n, "data": {"total": 1}} for n in range(30, 0, -1)]  # newest first, 30 entries
+    files = {f"reports/tests/{n}/index.html": str(n) for n in range(1, 31)}
+    files["reports/tests/latest/index.html"] = "30"
+    files["reports/tests/latest/history/history-trend.json"] = json.dumps(old)
+    seed_branch(repo, files)
+    proc = ok(publish(repo, "tests", 31, artifact(repo.tmp, "a", 1)))  # KEEP_RUNS and KEEP_FOLDERS unset
+    site = repo.checkout()
+    orders = [e["buildOrder"] for e in trend(site, "tests", "latest")]
+    assert orders == [31, *range(30, 11, -1)]
+    assert len(orders) == 20
+    assert runs(site, "tests") == [27, 28, 29, 30, 31]
+    index = (site / "reports" / "tests" / "index.html").read_text()
+    assert "its trend covers the last 20 runs" in index
+    assert "Full reports are kept for the newest 5 runs" in index
+    assert [line for line in index.splitlines() if line.startswith("<li>")] == [
+        f'<li><a href="{n}/">Run #{n}</a> {"passed 1, failed 0, broken 0, skipped 0" if n == 31 else ""}</li>'
+        for n in (31, 30, 29, 28, 27)
+    ]
+    summary = (repo.tmp / "summary.md").read_text()
+    assert "the trend covers the last 20 runs; full reports are kept for the newest 5." in summary
+    assert proc.stdout.count("pruning reports/tests/") == 26
+
+
+@pytest.mark.parametrize(
+    ("name", "value"), [("KEEP_FOLDERS", "0"), ("KEEP_FOLDERS", "x"), ("KEEP_RUNS", "1")]
+)
+def test_retention_settings_are_validated(repo: Repo, name: str, value: str) -> None:
+    proc = publish(repo, "tests", 1, artifact(repo.tmp, "a", 1), extra={name: value})
+    assert proc.returncode == 1
+    assert f"{name} must be a number" in proc.stderr
+    assert not repo.branch_exists()
 
 
 def test_an_older_run_does_not_replace_latest(repo: Repo) -> None:

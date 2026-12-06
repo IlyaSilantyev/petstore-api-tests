@@ -7,8 +7,8 @@
 #   load             make load (k6, NFR-02)                                                          non-gating
 #   public           ENV=public make smoke (read-only) and make drift DRIFT_ARGS=--public (one GET)  non-gating
 #   notify           a failed gating job -> issue `ci-failure`; a failed public monitor -> issue `public-monitor`
-#                    (comment on the open issue instead of opening another one)
-#   publish          Allure reports to gh-pages (M5.3): reports/nightly/ (local + contract-explore) and
+#                    (comment on the open issue instead of opening another one); a failed publish -> `ci-failure`
+#   publish         Allure reports to gh-pages (M5.3): reports/nightly/ (local + contract-explore) and
 #                    reports/nightly-public/ (the monitor), each <run_number>/ plus latest/            non-gating
 # Remote run: gh workflow run nightly.yml -f target=local -f suite=full
 #   target=local  -> smoke | regression | contract (= contract-explore) | full (local, contract-explore and load)
@@ -401,7 +401,8 @@ jobs:
   publish:
     # Allure report on GitHub Pages (M5.3, scripts/ci-publish-allure.sh), as in tests.yml. Two report folders, so the
     # sites never share a history: `nightly` (local and contract-explore) and `nightly-public` (the public monitor).
-    # Runs on main only (the schedule always does). Not gating, and notify does not wait for it.
+    # Runs on main only (the schedule always does). Not gating; on a scheduled run a failure opens
+    # or updates the ci-failure issue (notify).
     name: publish report
     needs: [plan, local, contract-explore, public]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.plan.result == 'success' }}
@@ -454,12 +455,14 @@ jobs:
   notify:
     # Scheduled runs only. The only job with write access, and only to issues; it runs no test code.
     name: notify
-    needs: [plan, local, contract-explore, public]
+    # A failed report publish (failure only, not cancelled: a queued publish can be replaced) is a ci-failure too.
+    needs: [plan, local, contract-explore, public, publish]
     if: >-
       always() && github.event_name == 'schedule' && (
         contains(fromJSON('["failure", "cancelled"]'), needs.plan.result) ||
         contains(fromJSON('["failure", "cancelled"]'), needs.local.result) ||
         contains(fromJSON('["failure", "cancelled"]'), needs.contract-explore.result) ||
+        needs.publish.result == 'failure' ||
         (needs.plan.outputs.public == 'true' && needs.public.outputs.ok != 'true')
       )
     runs-on: ubuntu-latest
@@ -482,11 +485,12 @@ jobs:
         if: >-
           contains(fromJSON('["failure", "cancelled"]'), needs.plan.result) ||
           contains(fromJSON('["failure", "cancelled"]'), needs.local.result) ||
-          contains(fromJSON('["failure", "cancelled"]'), needs.contract-explore.result)
+          contains(fromJSON('["failure", "cancelled"]'), needs.contract-explore.result) ||
+          needs.publish.result == 'failure'
         env:
           DETAILS: >-
             Nightly run failed: plan ${{ needs.plan.result }}, local ${{ needs.local.result }},
-            contract-explore ${{ needs.contract-explore.result }}
+            contract-explore ${{ needs.contract-explore.result }}, publish report ${{ needs.publish.result }}
         run: scripts/ci-notify.sh ci-failure "Nightly run failed" "$DETAILS"
 
       - name: Open or update the public-monitor issue

@@ -74,8 +74,11 @@ Allure reports are published to GitHub Pages: **https://ilyasilantyev.github.io/
   Allure 2 CLI (version and SHA-256 pinned in `.github/actions/setup-allure`) and pushes it to the `gh-pages`
   branch as `reports/<report>/<run_number>/` and `reports/<report>/latest/` (`scripts/ci-publish-allure.sh`).
   The job summary links the run's report. Publishing runs on `main` only.
-- History (trend charts, per-test history) covers the last 20 runs of each report: it is read from
-  `reports/<report>/latest/history`, and only the 20 newest run folders are kept.
+- History (trend charts, per-test history) covers the last 20 runs of each report (`KEEP_RUNS`): it is read from
+  `reports/<report>/latest/history`. Only the 5 newest run folders are kept as full reports (`KEEP_FOLDERS`, about
+  13 MB each); older runs are visible in the trend only. The `gh-pages` git history keeps growing (no squash: it
+  would need a force-push).
+- On a scheduled nightly run, a failed publish opens or updates the `ci-failure` issue.
 - Pull requests do not publish; their results stay in the run's artifacts (14 days).
 - Only the `publish` jobs can write (`contents: write`), one at a time (concurrency group `pages-publish`); a
   rejected push is fetched, rebased and retried (3 attempts, never forced). A publish failure never blocks a pull
