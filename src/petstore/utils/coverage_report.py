@@ -7,10 +7,18 @@ Calls tagged ``cleanup`` (teardown deletes of ``CleanupRegistry``) or ``setup`` 
 are left out of every metric; the report only shows how many there were.
 
 - **Operations:** x/20; an operation counts once any call reaches it, whatever the status.
-- **Documented responses:** x/36 (operation, status) pairs. ``default`` is covered when the operation answered
-  any status it does not list explicitly. Test Plan target: :data:`RESPONSE_GATE_PERCENT` of all 36 (33/36);
-  ``--fail-under-responses`` uses the same denominator (36). The reachable denominator (34, without the
-  :data:`UNREACHABLE` DEV-26 pairs) is shown as information only and never gated.
+- **Documented responses:** (operation, status) pairs of all 36, two numbers (G4, M4.5):
+
+  - *observed* x/36: a call got that status. ``default`` is observed when the operation answered any status
+    it does not list explicitly;
+  - *covered* y/36: observed, **or targeted by a known issue**: a ``known_issue`` test whose ``allure.id``
+    section 1 of ``docs/traceability-matrix.md`` maps to the pair (:func:`load_response_targets`) called that
+    operation in the run (the server answers something else because of the deviation; the report shows the
+    DEV-ID). ``GAP`` rows are never targeted.
+
+  The Test Plan target (:data:`RESPONSE_GATE_PERCENT` of all 36, 33/36), ``--fail-under-responses`` and the
+  ``*_meets_target`` fields use **covered**. The reachable denominator (34, without the :data:`UNREACHABLE`
+  DEV-26 pairs) is shown as information only and never gated.
 - **Undocumented responses:** observed (operation, status) pairs that the operation does not document, neither
   explicitly nor through ``default`` (a status on an operation with ``default`` covers ``default`` and is not
   listed here): "accepted (DEV-xx)" when a row in :mod:`petstore.utils.schema_overrides` covers it;
@@ -32,6 +40,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
@@ -41,6 +50,7 @@ from html import escape
 from pathlib import Path
 from typing import Any, Final
 
+from petstore.config import REPO_ROOT
 from petstore.utils.coverage_recorder import LOCATIONS, RecordedCall, output_dir, read_raw_files
 from petstore.utils.schema_overrides import find_override
 from petstore.utils.spec import SPEC_PATH as SPEC_PATH
@@ -58,6 +68,10 @@ UNREACHABLE: Final[Mapping[tuple[str, str, str], str]] = {
 }
 """Documented pairs the server cannot produce (``docs/known-deviations.md``); left out of the reachable
 denominator."""
+TRACEABILITY_PATH: Final = REPO_ROOT / "docs" / "traceability-matrix.md"
+"""Section 1 (the response matrix) maps each documented pair to the scenario IDs that target it."""
+TARGETS_SECTION: Final = "## 1."
+_SCENARIO_ID: Final = re.compile(r"^[A-Z0-9]{3}-\d{2}$")
 MAX_HITS_SHOWN: Final = 25
 """HTML cells list at most this many scenarios; ``coverage.json`` keeps all of them."""
 
@@ -92,6 +106,46 @@ def load_spec(path: Path = SPEC_PATH) -> dict[str, Any]:
     """The pinned spec as a dict."""
     spec: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     return spec
+
+
+ResponseTargets = Mapping[tuple[str, str, str], frozenset[str]]
+"""(method, path template, status) -> the scenario IDs section 1 of the matrix lists for it."""
+
+
+def parse_response_targets(markdown: str) -> dict[tuple[str, str, str], frozenset[str]]:
+    """Section 1 of the traceability matrix as :data:`ResponseTargets` (``GAP`` rows map to no ID).
+
+    Raises:
+        ValueError: the section or its rows are missing, or a scenario cell holds something that is not an ID.
+    """
+    start = markdown.find(TARGETS_SECTION)
+    if start == -1:
+        raise ValueError(f"traceability matrix: no section starting with {TARGETS_SECTION!r}")
+    end = markdown.find("\n## ", start + 1)
+    section = markdown[start : end if end != -1 else len(markdown)]
+    targets: dict[tuple[str, str, str], frozenset[str]] = {}
+    for line in section.splitlines():
+        if not line.lstrip().startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 4 or cells[0] in ("Method", "---"):
+            continue
+        method, path, status, scenarios = cells[:4]
+        ids: frozenset[str] = (
+            frozenset() if scenarios == "GAP" else frozenset(i.strip() for i in scenarios.split(","))
+        )
+        bad = sorted(i for i in ids if not _SCENARIO_ID.match(i))
+        if bad:
+            raise ValueError(f"traceability matrix: {method} {path} {status}: not scenario IDs: {bad}")
+        targets[(method.upper(), path, status)] = ids
+    if not targets:
+        raise ValueError("traceability matrix: section 1 has no response rows")
+    return targets
+
+
+def load_response_targets(path: Path = TRACEABILITY_PATH) -> dict[tuple[str, str, str], frozenset[str]]:
+    """:func:`parse_response_targets` of ``docs/traceability-matrix.md``."""
+    return parse_response_targets(path.read_text(encoding="utf-8"))
 
 
 def _security_headers(
@@ -162,10 +216,28 @@ class ResponseRow:
     hits: tuple[str, ...]
     unreachable: str | None = None
     """The DEV-ID when the pair cannot be produced (left out of the reachable denominator)."""
+    targeted: tuple[str, ...] = ()
+    """The DEV-IDs of the ``known_issue`` tests that target this pair (section 1 of the matrix) and called the
+    operation in the run; empty when none did."""
+    targeted_by: tuple[str, ...] = ()
+    """The scenario IDs of those tests."""
+
+    @property
+    def observed(self) -> bool:
+        """A call got this status."""
+        return self.calls > 0
 
     @property
     def covered(self) -> bool:
-        return self.calls > 0
+        """Observed, or targeted by a known issue (G4): what the gate counts."""
+        return self.observed or bool(self.targeted)
+
+    @property
+    def state(self) -> str:
+        """``observed``, ``targeted`` or ``uncovered``."""
+        if self.observed:
+            return "observed"
+        return "targeted" if self.targeted else "uncovered"
 
 
 @dataclass(frozen=True, slots=True)
@@ -335,7 +407,18 @@ class CoverageReport:
         return len(self.responses)
 
     @property
+    def responses_observed(self) -> int:
+        """Pairs a call got (information)."""
+        return sum(row.observed for row in self.responses)
+
+    @property
+    def responses_targeted(self) -> int:
+        """Pairs not observed but targeted by a known issue."""
+        return sum(row.state == "targeted" for row in self.responses)
+
+    @property
     def responses_covered(self) -> int:
+        """Observed or targeted by a known issue: the gated number (G4)."""
         return sum(row.covered for row in self.responses)
 
     @property
@@ -397,7 +480,8 @@ class CoverageReport:
 
     @property
     def responses_gate(self) -> GateLine:
-        """Gated on all 36 documented responses (Test Plan: 33/36 = 90%)."""
+        """Gated on all 36 documented responses, counted as covered (observed or targeted by a known issue;
+        Test Plan: 33/36 = 90%)."""
         return GateLine(
             "Documented responses",
             self.responses_covered,
@@ -435,7 +519,15 @@ class CoverageReport:
             "raw_files": list(self.raw_files),
             "summary": {
                 "operations": _metric(self.operations_covered, self.operations_total),
-                "responses": _metric(self.responses_covered, self.responses_total),
+                "responses": {
+                    **_metric(self.responses_covered, self.responses_total),
+                    "definition": "observed or targeted by a known issue (gated)",
+                },
+                "responses_observed": {
+                    **_metric(self.responses_observed, self.responses_total),
+                    "gated": False,
+                },
+                "responses_targeted": self.responses_targeted,
                 "responses_reachable": {
                     **_metric(self.reachable_covered, self.reachable_total),
                     "gated": False,
@@ -462,9 +554,13 @@ class CoverageReport:
                     "operation_id": row.operation_id,
                     "status": row.status,
                     "covered": row.covered,
+                    "observed": row.observed,
+                    "state": row.state,
                     "calls": row.calls,
                     "hits": list(row.hits),
                     "unreachable": row.unreachable,
+                    "targeted": list(row.targeted),
+                    "targeted_by": list(row.targeted_by),
                 }
                 for row in self.responses
             ],
@@ -507,8 +603,13 @@ def build_report(
     *,
     raw_files: Sequence[str] = (),
     thresholds: Thresholds = Thresholds(),
+    targets: ResponseTargets | None = None,
 ) -> CoverageReport:
-    """Compute every metric from the raw records against ``spec`` (cleanup and setup calls are left out)."""
+    """Compute every metric from the raw records against ``spec`` (cleanup and setup calls are left out).
+
+    ``targets`` is section 1 of the traceability matrix (default: :func:`load_response_targets`)."""
+    if targets is None:
+        targets = load_response_targets()
     cleanup_count = sum(record.cleanup for record in records)
     setup_count = sum(record.setup and not record.cleanup for record in records)
     records = [record for record in records if not record.cleanup and not record.setup]
@@ -533,6 +634,8 @@ def build_report(
                     else r.call.status == int(documented)
                 )
             ]
+            scenario_ids = targets.get((op.method, op.path, documented), frozenset())
+            targeting = [r for r in op_calls if r.known_issue and r.allure_id in scenario_ids]
             responses.append(
                 ResponseRow(
                     op.method,
@@ -542,6 +645,8 @@ def build_report(
                     len(hits),
                     _hits(hits),
                     UNREACHABLE.get((op.method, op.path, documented)),
+                    tuple(sorted({r.known_issue for r in targeting if r.known_issue})),
+                    tuple(sorted({r.allure_id for r in targeting if r.allure_id})),
                 )
             )
         seen = {
@@ -607,7 +712,9 @@ def build_report(
 _GATE_NOTE: Final = (
     "Test Plan targets are information; only CLI thresholds (--fail-under-operations, "
     "--fail-under-responses) are enforced and change the exit code. Documented responses are gated on all "
-    "36 (33/36 = 90%); the reachable 34 (without DEV-26) is information only."
+    "36 (33/36 = 90%), counted as covered: observed, or targeted by a known issue (a known_issue test that "
+    "docs/traceability-matrix.md section 1 maps to the pair called the operation). The observed number and "
+    "the reachable 34 (without DEV-26) are information only."
 )
 
 # Rendering. Every value is escaped with html.escape (quote=True); no JavaScript, inline CSS only.
@@ -625,6 +732,7 @@ tr.uncovered td.state { font-weight: bold; color: #a40e26; }
 tr.unreachable td { background: #f6f8fa; color: #57606a; }
 tr.unexpected td { background: #fff8c5; }
 tr.known_issue td { background: #ddf4ff; }
+tr.targeted td { background: #ddf4ff; }
 .pass { color: #116329; font-weight: bold; } .fail { color: #a40e26; font-weight: bold; }
 .below { color: #9a6700; font-weight: bold; } .info { color: #57606a; }
 .miss { color: #a40e26; font-weight: bold; } .seen { color: #116329; }
@@ -688,7 +796,19 @@ def render_html(report: CoverageReport) -> str:
         ),
         _row(
             [
-                _td(f"Documented responses covered (gate denominator: all {_e(resp_gate.total)})"),
+                _td("Documented responses observed"),
+                _td(_e(_ratio(report.responses_observed, resp_gate.total))),
+                _td("information only"),
+                dash,
+                _td('<span class="info">no (never gated)</span>'),
+            ]
+        ),
+        _row(
+            [
+                _td(
+                    "Documented responses covered (observed or targeted by a known issue; gate denominator: "
+                    f"all {_e(resp_gate.total)})"
+                ),
                 _td(_e(_ratio(resp_gate.covered, resp_gate.total))),
                 _td(_e(resp_gate.target_text)),
                 _td(_versus_target(resp_gate)),
@@ -728,8 +848,11 @@ def render_html(report: CoverageReport) -> str:
     for r in report.responses:
         if r.unreachable and not r.covered:
             css, state = "unreachable", f"unreachable, {r.unreachable}"
-        elif r.covered:
+        elif r.observed:
             css, state = "covered", "yes"
+        elif r.targeted:
+            css = "targeted"
+            state = f"targeted by a known issue ({', '.join(r.targeted)}: {', '.join(r.targeted_by)})"
         else:
             css, state = "uncovered", "NO (uncovered)"
         response_rows.append(
@@ -811,7 +934,10 @@ def render_html(report: CoverageReport) -> str:
             ),
             "<h2>Documented responses</h2>",
             "<p><code>default</code> is covered by any status the operation does not list. "
-            "Uncovered rows are marked <strong>NO (uncovered)</strong>; "
+            "<em>Targeted by a known issue (DEV-xx)</em>: not observed, but a <code>known_issue</code> test "
+            "that "
+            "section 1 of <code>docs/traceability-matrix.md</code> maps to the pair called the operation; it "
+            "counts as covered. Uncovered rows are marked <strong>NO (uncovered)</strong>; "
             "DEV-26 rows cannot be produced by the server.</p>",
             _table(
                 ["Method", "Path", "Operation", "Status", "Covered", "Calls", "Scenarios / node IDs"],
@@ -859,7 +985,13 @@ def render_summary(report: CoverageReport) -> str:
         "| Metric | Covered | Test Plan target | Versus target | Enforced (CLI threshold) |",
         "| --- | --- | --- | --- | --- |",
         gate_row(report.operations_gate, "Operations"),
-        gate_row(resp, f"Documented responses (gate denominator: all {resp.total})"),
+        f"| Documented responses observed | {_ratio(report.responses_observed, resp.total)} | "
+        "information only | - | no (never gated) |",
+        gate_row(
+            resp,
+            "Documented responses covered (observed or targeted by a known issue; gate denominator: all "
+            f"{resp.total})",
+        ),
         "| Reachable responses (without DEV-26) | "
         f"{_ratio(report.reachable_covered, report.reachable_total)} | information only | - | "
         "no (never gated) |",
@@ -872,6 +1004,13 @@ def render_summary(report: CoverageReport) -> str:
         f"{report.record_count} recorded calls ({report.cleanup_count} cleanup and "
         f"{report.setup_count} setup calls excluded).",
     ]
+    targeted = [r for r in report.responses if r.state == "targeted"]
+    if targeted:
+        lines += [
+            "",
+            "Targeted by a known issue (covered, not observed): "
+            + ", ".join(f"`{r.method} {r.path} {r.status}` ({', '.join(r.targeted)})" for r in targeted),
+        ]
     uncovered = [r for r in report.responses if not r.covered and not r.unreachable]
     if uncovered:
         lines += [
@@ -935,8 +1074,14 @@ def _parser() -> argparse.ArgumentParser:
         type=float,
         default=0.0,
         metavar="PCT",
-        help="exit 1 when documented responses (of all 36, not the reachable 34) are below this %% "
-        "(0..100; default 0 = not enforced)",
+        help="exit 1 when documented responses covered (observed or targeted by a known issue; of all 36, "
+        "not the reachable 34) are below this %% (0..100; default 0 = not enforced)",
+    )
+    parser.add_argument(
+        "--traceability",
+        type=Path,
+        default=TRACEABILITY_PATH,
+        help="the traceability matrix whose section 1 maps pairs to scenario IDs",
     )
     return parser
 
@@ -955,7 +1100,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return EXIT_NO_RECORDS
     thresholds = Thresholds(args.fail_under_operations, args.fail_under_responses)
     report = build_report(
-        records, load_spec(args.spec), raw_files=[str(f) for f in files], thresholds=thresholds
+        records,
+        load_spec(args.spec),
+        raw_files=[str(f) for f in files],
+        thresholds=thresholds,
+        targets=load_response_targets(args.traceability),
     )
     html_path, _, md_path = write_outputs(report, args.output_dir or input_dir)
     print(md_path.read_text(encoding="utf-8"))
