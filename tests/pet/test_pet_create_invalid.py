@@ -1,5 +1,6 @@
 """POST /pet (addPet), invalid bodies: PET-04, PET-05."""
 
+import secrets
 from collections.abc import Callable
 from typing import Any
 
@@ -45,8 +46,7 @@ def test_add_pet_without_required_fields(
 
 
 def _valid_pet_json(pet_id: int, run_id: str) -> str:
-    pet = build_pet(id=pet_id, status=None)
-    assert pet.name.startswith(f"qa_{run_id}_")
+    pet = build_pet(id=pet_id, status=None, name=f"qa_{run_id}_{secrets.token_hex(4)}")
     return pet.model_dump_json(by_alias=True, exclude_none=True)
 
 

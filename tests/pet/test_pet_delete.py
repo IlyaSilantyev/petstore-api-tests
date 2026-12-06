@@ -28,6 +28,12 @@ def test_deleted_pet_gone_from_collections(api: PetstoreClient, pet_factory: Pet
     assert pet.tags
     tag = pet.tags[0].name
     assert tag is not None
+    listed = api.pet.find_pets_by_status(PetStatus.available.value)
+    assert listed.status == 200, listed
+    assert pet.id in {item.id for item in listed.validate().parse()}
+    tagged = api.pet.find_pets_by_tags(tag)
+    assert tagged.status == 200, tagged
+    assert pet.id in {item.id for item in tagged.validate().parse()}
 
     deleted = api.pet.delete_pet(pet.id)
     assert deleted.status == 200, deleted

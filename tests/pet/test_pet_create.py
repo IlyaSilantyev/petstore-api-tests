@@ -31,10 +31,9 @@ pytestmark = [allure.feature("Pet")]
     ids=["no-id", "photo-urls-empty", "photo-urls-three"],
 )
 def test_create_pet_with_required_fields(
-    api: PetstoreClient, cleanup: CleanupRegistry, run_id: str, overrides: dict[str, Any]
+    api: PetstoreClient, cleanup: CleanupRegistry, overrides: dict[str, Any]
 ) -> None:
     pet = build_pet(category=None, tags=None, status=None, **overrides)
-    assert pet.name.startswith(f"qa_{run_id}_")
     if pet.id is not None:
         cleanup.register_pet(pet.id)
 
