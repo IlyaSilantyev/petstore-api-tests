@@ -64,4 +64,5 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "PT", "RUF", "TID251"]
 strict = true
 python_version = "3.12"
 mypy_path = "src"
-packages = ["petstore"]
+# The package plus the standalone scripts (M5.1).
+files = ["src/petstore", "scripts"]
