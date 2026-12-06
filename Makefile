@@ -56,6 +56,11 @@ contract-explore:
 coverage:
 	uv run python scripts/coverage_report.py
 
+# NFR-02 k6 load smoke, local only (perf/k6/run.sh refuses other targets). Non-gating in CI until M5.
+.PHONY: load
+load:
+	ENV=$(ENV) ./perf/k6/run.sh
+
 # Pinned-spec checksums plus the spec served by ENV vs openapi/swagger.json (scripts/spec_drift.py).
 # Exit 0 no drift, 1 drift or checksum mismatch, 2 cannot fetch or parse. SPEC_URL overrides the env's spec_url
 # (PETSTORE_BASE_URL does not change it); DRIFT_ARGS=--public does one GET of the public spec instead.
