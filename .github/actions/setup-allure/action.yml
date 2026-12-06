@@ -1,0 +1,24 @@
+# Allure 2 CLI for the `publish` jobs of tests.yml and nightly.yml (M5.3). Run actions/checkout first (with
+# scripts/ci-publish-allure.sh). Java 21 (Temurin) and the pinned Allure 2 release zip, checked against the SHA-256
+# below before it is unzipped; `allure` is on PATH afterwards.
+# Upgrade: change both values together. The checksum is the release asset's `digest` from
+#   gh api repos/allure-framework/allure2/releases/tags/<version> --jq '.assets[] | select(.name|endswith(".zip"))'
+# confirmed by `sha256sum` of the downloaded zip.
+name: Set up the Allure 2 CLI
+description: Temurin 21 and the Allure 2 CLI zip of a pinned version with a verified SHA-256.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: "21"
+
+    - name: Install Allure 2.46.2 (SHA-256 checked)
+      shell: bash
+      env:
+        ALLURE_VERSION: "2.46.2"
+        ALLURE_SHA256: "43da085ce226c239c886d2818e4eec7be2a9a09ac0f3f42a6b092cdb27be696e"
+      run: |
+        scripts/ci-publish-allure.sh install "$RUNNER_TEMP/allure"
+        "$RUNNER_TEMP/allure/allure-$ALLURE_VERSION/bin/allure" --version

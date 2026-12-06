@@ -20,6 +20,8 @@ pytestmark = pytest.mark.unit
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
 SETUP_ACTION = ROOT / ".github" / "actions" / "setup-project" / "action.yml"
+ALLURE_ACTION = ROOT / ".github" / "actions" / "setup-allure" / "action.yml"
+LOCAL_ACTIONS = sorted((ROOT / ".github" / "actions").glob("*/action.yml"))
 PIN = re.compile(r"^[\w.-]+/[\w.-]+@[0-9a-f]{40}$")
 
 
@@ -48,7 +50,7 @@ def triggers(doc: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_third_party_actions_are_pinned_to_the_same_sha_everywhere() -> None:
-    files = [*sorted(WORKFLOWS.glob("*.yml")), SETUP_ACTION]
+    files = [*sorted(WORKFLOWS.glob("*.yml")), *LOCAL_ACTIONS]
     pins: dict[str, set[str]] = {}
     for path in files:
         text = path.read_text(encoding="utf-8")
@@ -65,6 +67,8 @@ def test_third_party_actions_are_pinned_to_the_same_sha_everywhere() -> None:
     assert {a: len(s) for a, s in pins.items() if len(s) > 1} == {}
     assert set(pins) == {
         "actions/checkout",
+        "actions/download-artifact",
+        "actions/setup-java",
         "actions/upload-artifact",
         "astral-sh/setup-uv",
         "grafana/setup-k6-action",
@@ -90,9 +94,81 @@ def test_least_privilege(tests_yml: dict[str, Any], nightly: dict[str, Any]) -> 
         for name, job in doc["jobs"].items()
         if "permissions" in job
     }
-    assert job_permissions == {"notify": {"contents": "read", "issues": "write"}}
+    assert job_permissions == {
+        "notify": {"contents": "read", "issues": "write"},
+        "publish": {"contents": "write"},
+    }
+    assert tests_yml["jobs"]["publish"]["permissions"] == nightly["jobs"]["publish"]["permissions"]
     for path in WORKFLOWS.glob("*.yml"):
         assert "secrets." not in path.read_text(encoding="utf-8")
+
+
+# The publish jobs (M5.3)
+
+
+@pytest.mark.parametrize("workflow", ["tests.yml", "nightly.yml"])
+def test_publish_job_writes_gh_pages_one_at_a_time_and_only_from_main(workflow: str) -> None:
+    doc = load(WORKFLOWS / workflow)
+    publish = doc["jobs"]["publish"]
+    assert publish["concurrency"] == {"group": "pages-publish", "cancel-in-progress": False}
+    assert "!cancelled()" in publish["if"]
+    assert "github.ref == 'refs/heads/main'" in publish["if"]
+    uses = [step.get("uses", "") for step in publish["steps"]]
+    assert uses[1] == "./.github/actions/setup-allure"
+    assert uses[2].startswith("actions/download-artifact@")
+    checkout = publish["steps"][0]["with"]
+    assert checkout["persist-credentials"] is False
+    assert set(checkout["sparse-checkout"].split()) == {
+        ".github/actions/setup-allure",
+        "scripts/ci-publish-allure.sh",
+        "config/allure-categories.json",
+    }
+    runs = [step for step in publish["steps"] if "run" in step]
+    assert runs
+    for step in runs:
+        assert step["run"].startswith("scripts/ci-publish-allure.sh publish ")
+        # The token reaches only the publish steps, never a third-party action.
+        assert step["env"]["PUBLISH_TOKEN"] == "${{ github.token }}"
+    assert "PUBLISH_TOKEN" not in str(publish.get("env", {}))
+    assert "--force" not in str(publish)
+
+
+def test_publish_never_runs_on_pull_requests_and_never_gates(tests_yml: dict[str, Any]) -> None:
+    publish = tests_yml["jobs"]["publish"]
+    assert "github.event_name != 'pull_request'" in publish["if"]
+    assert publish["needs"] == ["verify", "api", "contract"]
+    assert tests_yml["jobs"]["ci-ok"]["needs"] == ["verify", "api", "contract"]
+    assert "continue-on-error" not in publish
+    step = next(s for s in publish["steps"] if "run" in s)
+    assert step["run"] == 'scripts/ci-publish-allure.sh publish "$REPORT" artifacts/results-*'
+    assert step["env"]["REPORT"] == "${{ needs.verify.outputs.env == 'public' && 'tests-public' || 'tests' }}"
+    download = next(s for s in publish["steps"] if s.get("uses", "").startswith("actions/download-artifact@"))
+    assert download["with"]["pattern"] == "results-*-attempt${{ github.run_attempt }}"
+
+
+def test_nightly_publishes_local_and_public_into_separate_reports(nightly: dict[str, Any]) -> None:
+    publish = nightly["jobs"]["publish"]
+    assert publish["needs"] == ["plan", "local", "contract-explore", "public"]
+    assert "publish" not in nightly["jobs"]["notify"]["needs"]
+    runs = [s["run"] for s in publish["steps"] if "run" in s]
+    assert [r.split()[2] for r in runs] == ["nightly", "nightly-public"]
+    assert "nightly-local-attempt" in runs[0]
+    assert "nightly-contract-explore-attempt" in runs[0]
+    assert "nightly-public" not in runs[0].split("publish nightly", 1)[1]
+    assert "nightly-public-attempt" in runs[1]
+
+
+def test_allure_cli_is_pinned_with_a_checksum() -> None:
+    action = load(ALLURE_ACTION)
+    install = next(step for step in action["runs"]["steps"] if "run" in step)
+    env = install["env"]
+    assert re.fullmatch(r"2\.\d+\.\d+", env["ALLURE_VERSION"])
+    assert re.fullmatch(r"[0-9a-f]{64}", env["ALLURE_SHA256"])
+    assert env["ALLURE_VERSION"] in install["name"]
+    assert "scripts/ci-publish-allure.sh install" in install["run"]
+    java = next(step for step in action["runs"]["steps"] if "uses" in step)
+    assert java["uses"].startswith("actions/setup-java@")
+    assert java["with"] == {"distribution": "temurin", "java-version": "21"}
 
 
 def test_concurrency_never_cancels_main_or_nightly(
