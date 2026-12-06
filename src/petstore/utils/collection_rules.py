@@ -1,4 +1,5 @@
-"""Mechanical checks of CLAUDE.md rule 3 at collection time (G2 F6), plus the ``writes`` skip (decision C8).
+"""Mechanical checks of CLAUDE.md rule 3 at collection time (G2 F6), plus the ``writes`` skip (decision C8)
+and the ``local_only`` skip (M3.1b, Q-02).
 
 ``tests/conftest.py`` calls :func:`rule_violations` for every collected item outside ``tests/unit`` and fails
 the collection when any item breaks a rule:
@@ -9,6 +10,8 @@ the collection when any item breaks a rule:
   it is skipped on a ``read_only`` environment instead of failing there.
 
 :func:`skip_writes` adds the skip mark to every ``writes`` item on a read-only environment.
+:func:`skip_local_only` adds it to every ``local_only`` item on any environment other than ``local``.
+``local_only`` is not a suite marker: an item still needs one of :data:`SUITE_MARKERS`.
 """
 
 from __future__ import annotations
@@ -22,6 +25,9 @@ import pytest
 ALLURE_ID_PATTERN: Final = re.compile(r"^(PET|STO|USR|E2E|NFR)-\d{2}$")
 SUITE_MARKERS: Final = frozenset({"smoke", "regression", "negative", "contract", "e2e", "known_issue"})
 WRITES_MARKER: Final = "writes"
+LOCAL_ONLY_MARKER: Final = "local_only"
+LOCAL_ENV: Final = "local"
+"""The environment name (``config/local.yaml``) of the local container, where ``local_only`` items run."""
 WRITE_FIXTURES: Final = frozenset({"pet_factory", "order_factory", "user_factory", "resources", "cleanup"})
 """Fixtures that create resources, or register what the test itself creates (``cleanup``)."""
 _ALLURE_LABEL: Final = "allure_label"
@@ -66,6 +72,25 @@ def skip_writes(items: Iterable[pytest.Item], env_name: str) -> int:
     marker = pytest.mark.skip(reason=f"writes: environment {env_name!r} is read_only (decision C8)")
     for item in items:
         if item.get_closest_marker(WRITES_MARKER) is not None:
+            item.add_marker(marker)
+            skipped += 1
+    return skipped
+
+
+def skip_local_only(items: Iterable[pytest.Item], env_name: str) -> int:
+    """Skip every item marked ``local_only`` unless ``env_name`` is ``local``; return how many were skipped.
+
+    The signal is the environment name (``Settings.name``, i.e. ``--env``), not the base URL's host: the
+    compose ``tests`` runner reaches the same local container at ``http://petstore:8080/api`` through
+    ``PETSTORE_BASE_URL``, and ``read_only`` means something else (no writes), so neither fits.
+    """
+    if env_name == LOCAL_ENV:
+        return 0
+    skipped = 0
+    reason = f"local_only: needs the local container (seed data or exact shared counts), env is {env_name!r}"
+    marker = pytest.mark.skip(reason=reason)
+    for item in items:
+        if item.get_closest_marker(LOCAL_ONLY_MARKER) is not None:
             item.add_marker(marker)
             skipped += 1
     return skipped

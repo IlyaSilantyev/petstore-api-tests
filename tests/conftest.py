@@ -12,7 +12,8 @@
   ``PETSTORE_COVERAGE=0`` turns all of it off. ``make coverage`` builds the report.
 - Collection (G2 F6, C8): outside ``tests/unit`` every item needs exactly one valid ``@allure.id``, a suite
   marker, and ``writes`` when it uses a factory or ``cleanup`` (:mod:`petstore.utils.collection_rules`); on a
-  ``read_only`` environment (``public``) the ``writes`` items are skipped.
+  ``read_only`` environment (``public``) the ``writes`` items are skipped; on any environment but ``local``
+  the ``local_only`` items are skipped (M3.1b, Q-02).
 - Rule (C5): any fixture teardown that calls the API runs inside ``coverage_recorder.cleanup_phase()``.
 """
 
@@ -26,7 +27,7 @@ from petstore.client import PetstoreClient
 from petstore.config import Settings, available_envs, load_settings
 from petstore.data import CleanupRegistry, OrderFactory, PetFactory, ResourceFactory, UserFactory
 from petstore.data import run_id as current_run_id
-from petstore.utils.collection_rules import collection_report, skip_writes
+from petstore.utils.collection_rules import collection_report, skip_local_only, skip_writes
 from petstore.utils.coverage_recorder import (
     CoverageRecorder,
     allure_id_of,
@@ -44,7 +45,8 @@ UNIT_DIR = Path(__file__).resolve().parent / "unit"
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Fail collection on rule-3 violations (not in ``tests/unit``); skip ``writes`` on a read-only env."""
+    """Fail collection on rule-3 violations (not in ``tests/unit``); skip ``writes`` on a read-only env and
+    ``local_only`` on any env but ``local``."""
     suite_items = [item for item in items if not item.path.is_relative_to(UNIT_DIR)]
     report = collection_report(suite_items)
     if report:
@@ -52,6 +54,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     settings = load_settings(config.getoption("--env"))
     if settings.read_only:
         skip_writes(suite_items, settings.name)
+    skip_local_only(suite_items, settings.name)
 
 
 def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: pytest.Config) -> None:

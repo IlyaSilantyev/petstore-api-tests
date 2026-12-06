@@ -14,10 +14,12 @@ from petstore.config import REPO_ROOT
 from petstore.utils import coverage_recorder, coverage_report, schema
 from petstore.utils.collection_rules import (
     ALLURE_ID_PATTERN,
+    LOCAL_ONLY_MARKER,
     SUITE_MARKERS,
     WRITE_FIXTURES,
     collection_report,
     rule_violations,
+    skip_local_only,
 )
 
 pytestmark = pytest.mark.unit
@@ -184,3 +186,65 @@ def test_local_collection_does_not_skip_writes(
     result = run(pytester, "--env", "local", "-m", "writes", "--collect-only", "-q")
     assert result.ret == pytest.ExitCode.OK
     result.stdout.fnmatch_lines(["*3/4 tests collected (1 deselected)*"])
+
+
+# local_only (M3.1b, Q-02)
+
+LOCAL_ONLY_FILE = """
+    import allure
+    import pytest
+
+    @allure.id("STO-02")
+    @pytest.mark.regression
+    @pytest.mark.local_only
+    def test_exact_inventory_counts():
+        pass
+
+    @allure.id("STO-01")
+    @pytest.mark.smoke
+    def test_everywhere():
+        pass
+    """
+
+
+def test_public_skips_local_only_items(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> None:
+    wired(pytester, monkeypatch, test_suite=LOCAL_ONLY_FILE)
+    result = run(pytester, "--env", "public", "-rs")
+    result.assert_outcomes(passed=1, skipped=1)
+    result.stdout.fnmatch_lines(
+        ["*local_only: needs the local container (seed data or exact shared counts), env is 'public'*"]
+    )
+
+
+def test_local_runs_local_only_items(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> None:
+    wired(pytester, monkeypatch, test_suite=LOCAL_ONLY_FILE)
+    run(pytester, "--env", "local").assert_outcomes(passed=2)
+
+
+def test_skip_local_only_counts_and_marks(pytester: pytest.Pytester) -> None:
+    items = pytester.getitems(
+        """
+        import pytest
+
+        @pytest.mark.local_only
+        def test_a():
+            pass
+
+        def test_b():
+            pass
+        """
+    )
+    assert [item.name for item in items] == ["test_a", "test_b"]
+    assert skip_local_only(items, "local") == 0
+    assert all(item.get_closest_marker("skip") is None for item in items)
+    assert skip_local_only(items, "public") == 1
+    skipped = [item.name for item in items if item.get_closest_marker("skip") is not None]
+    assert skipped == ["test_a"]
+
+
+def test_local_only_is_not_a_suite_marker() -> None:
+    assert LOCAL_ONLY_MARKER not in SUITE_MARKERS
+    item = fake_item(allure.id("STO-02"), pytest.mark.local_only)
+    assert rule_violations(item) == [
+        "needs a suite marker: one of contract, e2e, known_issue, negative, regression, smoke"
+    ]

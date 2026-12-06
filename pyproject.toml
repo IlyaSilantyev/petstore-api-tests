@@ -45,6 +45,7 @@ markers = [
     "known_issue: documented spec deviation (ticket required)",
     "unit: tests of the framework itself",
     "writes: the test creates, changes or deletes data; skipped on a read_only environment (public)",
+    "local_only: runs only against the local container: depends on seed data or exact shared counts; skipped on any other environment (not a suite marker)",
 ]
 
 [tool.ruff]

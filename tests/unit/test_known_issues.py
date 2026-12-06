@@ -104,6 +104,60 @@ def test_strict_xfail_behaviour_in_a_real_run(pytester: pytest.Pytester) -> None
     result.stdout.fnmatch_lines(["*XPASS(strict)*DEV-15*"])
 
 
+KNOWN_ISSUE_VALIDATION = """
+    from typing import Any
+
+    import httpx
+    from pydantic import TypeAdapter
+
+    from petstore.client import Result
+    from petstore.utils.known_issues import known_issue
+
+    def answer(status: int, body: bytes) -> Result[Any]:
+        request = httpx.Request("GET", "http://sut.test/api/pet/abc")
+        headers = {"Content-Type": "application/json"}
+        response = httpx.Response(status, headers=headers, content=body, request=request)
+        return Result(
+            response, adapter=TypeAdapter(Any), operation_id="getPetById", path_template="/pet/{petId}"
+        )
+
+    @known_issue("DEV-14")
+    def test_undocumented_status_after_a_fix():
+        # The server now answers 418, which neither the spec nor an override documents: new behaviour.
+        answer(418, b'{"code": 418}').validate()
+
+    @known_issue("DEV-14")
+    def test_still_the_known_status():
+        result = answer(404, b'{"code": 404, "type": "error", "message": "x"}')
+        assert result.status == 400, result
+        result.validate()
+
+    @known_issue("DEV-14")
+    def test_schema_violation():
+        answer(200, b'{"id": "abc", "name": "x", "photoUrls": []}').validate()
+
+    def test_undocumented_outside_a_known_issue():
+        answer(418, b'{"code": 418}').validate()
+"""
+
+
+def test_undocumented_response_fails_a_known_issue_test(pytester: pytest.Pytester) -> None:
+    """M3.1b item 1 (Q-17): ``UndocumentedResponse`` is not the expected failure; the other two still are."""
+    pytester.makeini("[pytest]\nmarkers =\n    known_issue: x\n")
+    pytester.makepyfile(KNOWN_ISSUE_VALIDATION)
+    result = pytester.runpytest("-p", "no:cacheprovider", "-p", "no:xdist", "-p", "no:randomly", "-rfx")
+    result.assert_outcomes(failed=2, xfailed=2)
+    result.stdout.fnmatch_lines(
+        [
+            "E *.UndocumentedResponse: GET /pet/{petId} -> 418 is not documented in the spec*",
+            "FAILED *::test_undocumented_status_after_a_fix*",
+            "FAILED *::test_undocumented_outside_a_known_issue*",
+            "XFAIL *::test_still_the_known_status - DEV-14:*",
+            "XFAIL *::test_schema_violation - DEV-14:*",
+        ]
+    )
+
+
 def test_dev27_row_is_parsed() -> None:
     deviation = load_deviations()["DEV-27"]
     assert deviation.title == "Collection reads return 500 while pets are written concurrently"

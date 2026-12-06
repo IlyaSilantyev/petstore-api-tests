@@ -12,6 +12,9 @@ ruff enforce the mechanical parts, so a broken rule fails `make verify` or colle
   any POST/PUT/DELETE operation) carries `@pytest.mark.writes`. On a `read_only` environment (`public`) these
   tests are skipped at collection, and the factories refuse to write. The fixture part is checked at collection;
   a direct write call without `cleanup` breaks rule 5 anyway.
+- A test that only makes sense against the local container (it depends on seed data or on exact counts of a
+  shared collection) carries `@pytest.mark.local_only`; it is skipped at collection on every other environment.
+  It is not a suite marker, so the test still needs one (M3.1b, Q-02).
 - Reach the API only through `api.pet`, `api.store`, `api.user`. Ruff bans `httpx`, `petstore.client.base` and
   `time.sleep` under `tests/` (except `tests/unit`).
 - Validate every response body: `result.validate()` (rule 6). It works for JSON and XML bodies.
@@ -29,6 +32,9 @@ a factory failure raises `PreconditionFailed` / `CreateFailed`, which are **not*
 
 - A `known_issue("DEV-xx")` test asserts the spec's behaviour for exactly one deviation. If a scenario hits two
   deviations, split it into two tests.
+- In a known-issue test, assert the status first, then call `validate()`. A status that neither the spec nor an
+  override documents raises `UndocumentedResponse`, which is not an `AssertionError` (M3.1b, Q-17): the test
+  then **fails** instead of xfailing, because the server changed to something no DEV describes.
 - Where a DEV's "Test impact" says "link, not known_issue", assert the real behaviour and add
   `@deviation_link("DEV-xx")`.
 

@@ -11,8 +11,10 @@ import allure
 import httpx
 import pytest
 
+from petstore.errors import ContractError
 from petstore.models import User
 from petstore.utils.polling import PollTimeoutError, default_wait, describe, poll_until
+from petstore.utils.schema import UndocumentedResponse
 
 pytestmark = pytest.mark.unit
 
@@ -116,8 +118,15 @@ def test_ignored_exceptions_are_retried_and_reported_on_timeout(fake: FakeClock)
     assert "ReadTimeout: slow" in str(caught.value)
 
 
-@pytest.mark.parametrize("kind", [AssertionError, PollTimeoutError])
-def test_ignoring_assertion_errors_is_refused(fake: FakeClock, kind: type[Exception]) -> None:
+def test_undocumented_response_propagates_immediately(fake: FakeClock) -> None:
+    """M3.1b: an ``UndocumentedResponse`` is no longer an ``AssertionError`` but is still never retried."""
+    with pytest.raises(UndocumentedResponse, match="new status"):
+        poll(fake, sequence(UndocumentedResponse("new status"), 1), ignore=(Exception,))
+    assert fake.waits == []
+
+
+@pytest.mark.parametrize("kind", [AssertionError, PollTimeoutError, ContractError, UndocumentedResponse])
+def test_ignoring_assertion_or_contract_errors_is_refused(fake: FakeClock, kind: type[Exception]) -> None:
     with pytest.raises(ValueError, match="rule 4"):
         poll(fake, lambda: 1, ignore=(kind,))
 
