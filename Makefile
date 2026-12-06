@@ -45,5 +45,10 @@ contract:
 coverage:
 	uv run python scripts/coverage_report.py
 
+# NFR-02 k6 load smoke, local only (perf/k6/run.sh refuses other targets). Non-gating in CI until M5.
+.PHONY: load
+load:
+	ENV=$(ENV) ./perf/k6/run.sh
+
 clean:
 	rm -rf allure-results reports .pytest_cache .mypy_cache .ruff_cache
