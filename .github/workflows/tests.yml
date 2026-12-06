@@ -1,4 +1,5 @@
 # Gating CI (roadmap M5.1, brief docs/briefs/M5.1.md). The single required check on `main` is `ci-ok`.
+# The setup (uv, Python, `uv sync --locked`) is shared with nightly.yml in .github/actions/setup-project (M5.2).
 # Pass/fail comes only from the exit codes of make and pytest, never from Allure statistics
 # (known_issue xfails and the soft NFR-01 result are not failures).
 #
@@ -108,14 +109,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.11.32"
-          python-version: "3.12"
-          enable-cache: true
-
-      - name: Install dependencies
-        run: uv sync --frozen
+      # uv 0.11.32, Python 3.12, uv cache, then `uv sync --locked` (a stale uv.lock fails the job).
+      - uses: ./.github/actions/setup-project
 
       - name: make verify
         run: make verify
@@ -133,14 +128,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.11.32"
-          python-version: "3.12"
-          enable-cache: true
-
-      - name: Install dependencies
-        run: uv sync --frozen
+      # uv 0.11.32, Python 3.12, uv cache, then `uv sync --locked` (a stale uv.lock fails the job).
+      - uses: ./.github/actions/setup-project
 
       - name: Start the Petstore container (make up)
         id: up
@@ -224,14 +213,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.11.32"
-          python-version: "3.12"
-          enable-cache: true
-
-      - name: Install dependencies
-        run: uv sync --frozen
+      # uv 0.11.32, Python 3.12, uv cache, then `uv sync --locked` (a stale uv.lock fails the job).
+      - uses: ./.github/actions/setup-project
 
       # Its own runner and a fresh container: fuzzing overwrites the seed data the other suites read.
       - name: Start the Petstore container (make up)

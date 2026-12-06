@@ -38,3 +38,24 @@ gh workflow run tests.yml -f target=local -f suite=full     # what a pull reques
 ```
 On `public` only the read-only smoke suite runs (`suite=full` runs smoke); `contract` and `regression` are refused
 there (CLAUDE.md rule 2). Contract and load run against the local container only.
+
+Both workflows share their setup (uv 0.11.32, Python 3.12, `uv sync --locked`, so a stale `uv.lock` fails) in
+`.github/actions/setup-project`.
+
+### Nightly
+`.github/workflows/nightly.yml` runs every day at 02:30 UTC and on demand (same `target`/`suite` inputs). It is
+not a required check.
+
+| Job | What it runs | Gating |
+| --- | --- | --- |
+| `local` | `make up`, `make smoke`, `make regression`, the coverage gate, `make drift`, `make down` | yes |
+| `contract-explore` | `make contract-explore` on its own runner: random seed (printed in the job summary), `reports/contract/findings.md` in the summary and as an artifact. Findings never fail the job; errors do | yes |
+| `load` | `make load` (NFR-02), as in `tests.yml` | no |
+| `public` | `ENV=public make smoke` (read-only; `writes` tests are skipped) and `make drift DRIFT_ARGS=--public` (one GET of the public spec). Nothing else touches the public site | no |
+| `notify` | Scheduled runs only: a failed gating job opens an issue labelled `ci-failure`, a failed public monitor one labelled `public-monitor`, or comments on the open one (`scripts/ci-notify.sh`, `GITHUB_TOKEN` with `issues: write` on this job only) | - |
+
+```bash
+gh workflow run nightly.yml -f target=local -f suite=full    # local, contract-explore and load
+gh workflow run nightly.yml -f target=public -f suite=smoke  # the public monitor
+```
+`suite=contract` on `local` runs `contract-explore`. Dispatched runs never open issues.

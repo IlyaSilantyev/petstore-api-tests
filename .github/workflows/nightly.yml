@@ -1,0 +1,443 @@
+# Nightly CI (roadmap M5.2, brief docs/briefs/M5.2.md). Not a required check; tests.yml's `ci-ok` gates `main`.
+# Pass/fail comes only from exit codes. The setup is shared with tests.yml (.github/actions/setup-project).
+#
+# schedule (02:30 UTC daily), all of:
+#   local            make smoke, make regression, coverage gate, make drift (fresh container)       gating
+#   contract-explore make contract-explore: random seed (printed), findings never fail, errors do   gating
+#   load             make load (k6, NFR-02)                                                          non-gating
+#   public           ENV=public make smoke (read-only) and make drift DRIFT_ARGS=--public (one GET)  non-gating
+#   notify           a failed gating job -> issue `ci-failure`; a failed public monitor -> issue `public-monitor`
+#                    (comment on the open issue instead of opening another one)
+# Remote run: gh workflow run nightly.yml -f target=local -f suite=full
+#   target=local  -> smoke | regression | contract (= contract-explore) | full (local, contract-explore and load)
+#   target=public -> the public monitor (smoke or full); contract or regression stop in the plan step (rule 2)
+#   Dispatched runs never open issues.
+# Rule 2: nothing but the read-only smoke suite and one GET of the spec ever touches the public site.
+name: nightly
+
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Where the suites run: the local container or the public site (read-only monitor only)"
+        type: choice
+        options: [local, public]
+        default: local
+      suite:
+        description: "What runs: smoke, regression, contract (random seed) or full (on public: smoke or full, both run the monitor)"
+        type: choice
+        options: [smoke, regression, contract, full]
+        default: full
+
+permissions:
+  contents: read
+
+# Same pattern as tests.yml: one group per event and ref. Nothing here runs on pull_request, so nothing is
+# cancelled: two nightly runs never cancel each other (a second run waits for the first).
+concurrency:
+  group: nightly-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # One xdist worker (DEV-27: the local Petstore answers 500 on collection reads during concurrent writes).
+  WORKERS: "1"
+  # A failed cleanup fails the job; each pytest stage starts from an empty allure-results/.
+  PYTEST_ARGS: "-W error::petstore.data.cleanup.CleanupWarning --clean-alluredir"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      local: ${{ steps.plan.outputs.local }}
+      smoke: ${{ steps.plan.outputs.smoke }}
+      regression: ${{ steps.plan.outputs.regression }}
+      explore: ${{ steps.plan.outputs.explore }}
+      load: ${{ steps.plan.outputs.load }}
+      public: ${{ steps.plan.outputs.public }}
+    steps:
+      - name: Plan the run (validate the dispatch inputs)
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          # Empty on schedule: the scheduled run does everything.
+          TARGET: ${{ inputs.target || 'local' }}
+          SUITE: ${{ inputs.suite || 'full' }}
+        run: |
+          smoke=false regression=false explore=false load=false public=false
+          if [[ $EVENT == schedule ]]; then
+            TARGET="local + public" SUITE=full
+            smoke=true regression=true explore=true load=true public=true
+          else
+            case "$TARGET" in
+              local)
+                case "$SUITE" in
+                  smoke) smoke=true ;;
+                  regression) regression=true ;;
+                  contract) explore=true ;;
+                  full) smoke=true regression=true explore=true load=true ;;
+                  *) echo "::error::Unknown suite '$SUITE' (smoke, regression, contract or full)"; exit 1 ;;
+                esac ;;
+              public)
+                case "$SUITE" in
+                  smoke | full) public=true ;;
+                  contract)
+                    echo "::error::suite=contract cannot run against target=public: Schemathesis fuzzing runs against local only (CLAUDE.md rule 2). Use target=local."
+                    exit 1 ;;
+                  regression)
+                    echo "::error::suite=regression cannot run against target=public: only the read-only smoke suite runs there (CLAUDE.md rule 2). Use suite=smoke, or target=local."
+                    exit 1 ;;
+                  *) echo "::error::Unknown suite '$SUITE' (smoke, regression, contract or full)"; exit 1 ;;
+                esac ;;
+              *) echo "::error::Unknown target '$TARGET' (local or public)"; exit 1 ;;
+            esac
+          fi
+          run_local=false
+          if [[ $smoke == true || $regression == true ]]; then run_local=true; fi
+          {
+            echo "local=$run_local"
+            echo "smoke=$smoke"
+            echo "regression=$regression"
+            echo "explore=$explore"
+            echo "load=$load"
+            echo "public=$public"
+          } >>"$GITHUB_OUTPUT"
+          {
+            echo "## Plan"
+            echo
+            echo "$EVENT, target \`$TARGET\`, suite \`$SUITE\`: smoke=$smoke, regression=$regression," \
+              "contract-explore=$explore, load=$load, public monitor=$public"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  local:
+    name: local (smoke, regression, coverage, drift)
+    needs: plan
+    if: needs.plan.outputs.local == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ENV: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-project
+
+      - name: Start the Petstore container (make up)
+        id: up
+        run: make up
+
+      # As in tests.yml: later stages run after a failed one, so one run reports every result; the job still fails.
+      - name: make smoke
+        id: smoke
+        if: ${{ !cancelled() && needs.plan.outputs.smoke == 'true' && steps.up.outcome == 'success' }}
+        run: scripts/ci-stage.sh smoke make smoke
+
+      - name: make regression
+        id: regression
+        if: ${{ !cancelled() && needs.plan.outputs.regression == 'true' && steps.up.outcome == 'success' }}
+        run: scripts/ci-stage.sh regression make regression
+
+      - name: Coverage gate (operations 100%, responses 90%)
+        id: coverage
+        if: ${{ !cancelled() && steps.regression.outcome != 'skipped' }}
+        env:
+          OUTCOME_GREP: '^\| (Operations|Documented responses covered) '
+        run: >-
+          scripts/ci-stage.sh coverage
+          uv run python scripts/coverage_report.py --fail-under-operations 100 --fail-under-responses 90
+
+      - name: make drift
+        id: drift
+        if: ${{ !cancelled() && steps.up.outcome == 'success' }}
+        env:
+          OUTCOME_GREP: '^# Spec drift:'
+        run: scripts/ci-stage.sh drift make drift
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## local"
+            echo
+            if [[ -s reports/ci/stages.md ]]; then cat reports/ci/stages.md; else echo "No stage ran."; fi
+            if [[ -s reports/coverage/summary.md && -f reports/ci/coverage.log ]]; then
+              echo
+              echo "### Coverage"
+              echo
+              cat reports/coverage/summary.md
+            fi
+            if [[ -s reports/drift/summary.md && -f reports/ci/drift.log ]]; then
+              echo
+              echo "### Spec drift"
+              echo
+              cat reports/drift/summary.md
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-local-attempt${{ github.run_attempt }}
+          path: |
+            allure-results/
+            reports/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Stop the Petstore container (make down)
+        if: ${{ always() && steps.up.outcome != 'skipped' }}
+        run: make down
+
+  contract-explore:
+    name: contract-explore (random seed)
+    needs: plan
+    if: needs.plan.outputs.explore == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ENV: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-project
+
+      # Its own runner and a fresh container: fuzzing overwrites the seed data the other suites read.
+      - name: Start the Petstore container (make up)
+        id: up
+        run: make up
+
+      # The target maps pytest's exit 1 (findings) to success; any other failure (exit >= 2) fails the job.
+      # The seed is random (CONTRACT_SEED unset) and printed: "contract stage: mode=explore seed=..." with replay.
+      - name: make contract-explore (random seed)
+        run: scripts/ci-stage.sh contract-explore make contract-explore
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## contract-explore (local, random seed; findings never fail this job)"
+            echo
+            if [[ -s reports/ci/stages.md ]]; then cat reports/ci/stages.md; else echo "No stage ran."; fi
+            seed_line="$(grep -E -m 1 '^contract stage: ' reports/ci/contract-explore.log 2>/dev/null || true)"
+            if [[ -n "$seed_line" ]]; then
+              echo
+              echo "\`${seed_line%%; *}\`"
+            fi
+            if [[ -s reports/contract/findings.md ]]; then
+              echo
+              echo "### Findings (reports/contract/findings.md)"
+              echo
+              head -n 300 reports/contract/findings.md
+              lines="$(wc -l <reports/contract/findings.md)"
+              if ((lines > 300)); then
+                echo
+                echo "_Truncated at 300 of $lines lines; the full file is in the contract-findings artifact._"
+              fi
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the findings
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contract-findings-attempt${{ github.run_attempt }}
+          path: reports/contract/findings.md
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-contract-explore-attempt${{ github.run_attempt }}
+          path: |
+            allure-results/
+            reports/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Stop the Petstore container (make down)
+        if: ${{ always() && steps.up.outcome != 'skipped' }}
+        run: make down
+
+  load:
+    # NFR-02 k6 load smoke, as in tests.yml: informational, never gating, local only (rule 2).
+    name: load (non-gating)
+    needs: plan
+    if: needs.plan.outputs.load == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ENV: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start the Petstore container (make up)
+        id: up
+        run: make up
+
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+        with:
+          k6-version: "2.4.0"
+
+      - name: make load
+        run: make load
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## load (NFR-02, non-gating)"
+            echo
+            if [[ -s reports/k6/summary.md ]]; then cat reports/k6/summary.md; else echo "k6 wrote no summary."; fi
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the k6 summary
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-k6-summary-attempt${{ github.run_attempt }}
+          path: reports/k6/summary.json
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Stop the Petstore container (make down)
+        if: ${{ always() && steps.up.outcome != 'skipped' }}
+        run: make down
+
+  public:
+    # Non-gating monitor of https://petstore.swagger.io/v2. Rule 2: the read-only smoke suite (the `writes` marker
+    # skips every writing test on public) and one GET of the public spec. No regression, contract or load here.
+    name: public monitor (non-gating)
+    needs: plan
+    if: needs.plan.outputs.public == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      # "true" only when both checks passed. Read by `notify`; empty when the job failed or never finished.
+      ok: ${{ steps.result.outputs.ok }}
+    env:
+      ENV: public
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-project
+
+      # Each check reports on its own (step continue-on-error keeps success() true, so drift runs after a failed
+      # smoke but not after a failed setup); the result step below fails the job when either one did not pass.
+      - name: ENV=public make smoke (read-only)
+        id: smoke
+        continue-on-error: true
+        run: scripts/ci-stage.sh public-smoke make smoke
+
+      - name: make drift DRIFT_ARGS=--public (one GET of the public spec)
+        id: drift
+        continue-on-error: true
+        env:
+          OUTCOME_GREP: '^# Spec drift:'
+        run: scripts/ci-stage.sh public-drift make drift DRIFT_ARGS=--public
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## public monitor (non-gating)"
+            echo
+            if [[ -s reports/ci/stages.md ]]; then cat reports/ci/stages.md; else echo "No stage ran."; fi
+            if [[ -s reports/drift/summary.md && -f reports/ci/public-drift.log ]]; then
+              echo
+              echo "### Public spec drift"
+              echo
+              cat reports/drift/summary.md
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-public-attempt${{ github.run_attempt }}
+          path: |
+            allure-results/
+            reports/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Result
+        id: result
+        if: always()
+        env:
+          SMOKE: ${{ steps.smoke.outcome }}
+          DRIFT: ${{ steps.drift.outcome }}
+        run: |
+          echo "public smoke: $SMOKE; public drift: $DRIFT"
+          if [[ $SMOKE == success && $DRIFT == success ]]; then
+            echo "ok=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "::error::public monitor: smoke $SMOKE, drift $DRIFT"
+            exit 1
+          fi
+
+  notify:
+    # Scheduled runs only. The only job with write access, and only to issues; it runs no test code.
+    name: notify
+    needs: [plan, local, contract-explore, public]
+    if: >-
+      always() && github.event_name == 'schedule' && (
+        contains(fromJSON('["failure", "cancelled"]'), needs.plan.result) ||
+        contains(fromJSON('["failure", "cancelled"]'), needs.local.result) ||
+        contains(fromJSON('["failure", "cancelled"]'), needs.contract-explore.result) ||
+        (needs.plan.outputs.public == 'true' && needs.public.outputs.ok != 'true')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci-notify.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Open or update the ci-failure issue
+        if: >-
+          contains(fromJSON('["failure", "cancelled"]'), needs.plan.result) ||
+          contains(fromJSON('["failure", "cancelled"]'), needs.local.result) ||
+          contains(fromJSON('["failure", "cancelled"]'), needs.contract-explore.result)
+        env:
+          DETAILS: >-
+            Nightly run failed: plan ${{ needs.plan.result }}, local ${{ needs.local.result }},
+            contract-explore ${{ needs.contract-explore.result }}
+        run: scripts/ci-notify.sh ci-failure "Nightly run failed" "$DETAILS"
+
+      - name: Open or update the public-monitor issue
+        if: ${{ !cancelled() && needs.plan.outputs.public == 'true' && needs.public.outputs.ok != 'true' }}
+        env:
+          DETAILS: >-
+            Public site monitor failed (https://petstore.swagger.io/v2): job ${{ needs.public.result }};
+            see the job summary for the smoke and spec-drift results
+        run: scripts/ci-notify.sh public-monitor "Public site monitor failed" "$DETAILS"

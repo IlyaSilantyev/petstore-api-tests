@@ -50,7 +50,9 @@ if [[ -z "$detail" ]]; then
   detail="$(grep -v -E '^[[:space:]]*$' "$log" | tail -n 1)"
 fi
 detail="${detail//|/\\|}"
-detail="${detail//\`/\'}"
+# Through a variable: bash 3.2 (macOS) keeps the backslash of a literal \' in the replacement, bash 5 drops it.
+quote="'"
+detail="${detail//\`/$quote}"
 if [[ $rc -eq 0 ]]; then status="PASS"; else status="FAIL (exit $rc)"; fi
 
 if [[ ! -s "$out/stages.md" ]]; then
