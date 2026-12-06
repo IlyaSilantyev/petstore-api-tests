@@ -1,0 +1,352 @@
+# Gating CI (roadmap M5.1, brief docs/briefs/M5.1.md). The single required check on `main` is `ci-ok`.
+# Pass/fail comes only from the exit codes of make and pytest, never from Allure statistics
+# (known_issue xfails and the soft NFR-01 result are not failures).
+#
+# Remote run: gh workflow run tests.yml -f target=public -f suite=smoke
+#   target=local  -> smoke | regression | contract | full (default) against a fresh Petstore container per job
+#   target=public -> only the read-only smoke suite (CLAUDE.md rule 2); `full` runs smoke only, and
+#                    `contract` or `regression` stop in the plan step with an error.
+name: tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Where the suites run: the local container or the public site (read-only smoke only)"
+        type: choice
+        options: [local, public]
+        default: local
+      suite:
+        description: "What runs: smoke, regression, contract or full (on public: smoke or full, both run smoke)"
+        type: choice
+        options: [smoke, regression, contract, full]
+        default: full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # One xdist worker (DEV-27: the local Petstore answers 500 on collection reads during concurrent writes).
+  WORKERS: "1"
+  # A failed cleanup fails the job; each pytest stage starts from an empty allure-results/.
+  PYTEST_ARGS: "-W error::petstore.data.cleanup.CleanupWarning --clean-alluredir"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      env: ${{ steps.plan.outputs.env }}
+      api: ${{ steps.plan.outputs.api }}
+      smoke: ${{ steps.plan.outputs.smoke }}
+      regression: ${{ steps.plan.outputs.regression }}
+      contract: ${{ steps.plan.outputs.contract }}
+      load: ${{ steps.plan.outputs.load }}
+    steps:
+      - name: Plan the run (validate the dispatch inputs)
+        id: plan
+        env:
+          # Empty on pull_request and push: those run the full local pipeline.
+          TARGET: ${{ inputs.target || 'local' }}
+          SUITE: ${{ inputs.suite || 'full' }}
+        run: |
+          smoke=false regression=false contract=false load=false
+          case "$TARGET" in
+            local)
+              case "$SUITE" in
+                smoke) smoke=true ;;
+                regression) regression=true ;;
+                contract) contract=true ;;
+                full) smoke=true regression=true contract=true load=true ;;
+                *) echo "::error::Unknown suite '$SUITE' (smoke, regression, contract or full)"; exit 1 ;;
+              esac ;;
+            public)
+              case "$SUITE" in
+                smoke | full) smoke=true ;;
+                contract)
+                  echo "::error::suite=contract cannot run against target=public: Schemathesis fuzzing runs against local only (CLAUDE.md rule 2). Use target=local."
+                  exit 1 ;;
+                regression)
+                  echo "::error::suite=regression cannot run against target=public: only the read-only smoke suite runs there (CLAUDE.md rule 2). Use suite=smoke, or target=local."
+                  exit 1 ;;
+                *) echo "::error::Unknown suite '$SUITE' (smoke, regression, contract or full)"; exit 1 ;;
+              esac ;;
+            *) echo "::error::Unknown target '$TARGET' (local or public)"; exit 1 ;;
+          esac
+          api=false
+          if [[ $smoke == true || $regression == true ]]; then api=true; fi
+          {
+            echo "env=$TARGET"
+            echo "api=$api"
+            echo "smoke=$smoke"
+            echo "regression=$regression"
+            echo "contract=$contract"
+            echo "load=$load"
+          } >>"$GITHUB_OUTPUT"
+          {
+            echo "## Plan"
+            echo
+            echo "target \`$TARGET\`, suite \`$SUITE\`: smoke=$smoke, regression=$regression, contract=$contract, load=$load"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.32"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: make verify
+        run: make verify
+
+  api:
+    name: api (${{ needs.verify.outputs.env }})
+    needs: verify
+    if: needs.verify.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ENV: ${{ needs.verify.outputs.env }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.32"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Start the Petstore container (make up)
+        id: up
+        if: env.ENV == 'local'
+        run: make up
+
+      # The remaining stages run even when an earlier one failed, so one run reports every result;
+      # the job fails if any of them failed.
+      - name: make smoke
+        id: smoke
+        if: ${{ !cancelled() && needs.verify.outputs.smoke == 'true' && steps.up.outcome != 'failure' }}
+        run: scripts/ci-stage.sh smoke make smoke
+
+      - name: make regression
+        id: regression
+        if: ${{ !cancelled() && needs.verify.outputs.regression == 'true' && steps.up.outcome == 'success' }}
+        run: scripts/ci-stage.sh regression make regression
+
+      - name: Coverage gate (operations 100%, responses 90%)
+        id: coverage
+        if: ${{ !cancelled() && steps.regression.outcome != 'skipped' }}
+        env:
+          OUTCOME_GREP: '^\| (Operations|Documented responses covered) '
+        run: >-
+          scripts/ci-stage.sh coverage
+          uv run python scripts/coverage_report.py --fail-under-operations 100 --fail-under-responses 90
+
+      - name: make drift
+        id: drift
+        if: ${{ !cancelled() && steps.up.outcome == 'success' }}
+        env:
+          OUTCOME_GREP: '^# Spec drift:'
+        run: scripts/ci-stage.sh drift make drift
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## api ($ENV)"
+            echo
+            if [[ -s reports/ci/stages.md ]]; then cat reports/ci/stages.md; else echo "No stage ran."; fi
+            if [[ -s reports/coverage/summary.md && -f reports/ci/coverage.log ]]; then
+              echo
+              echo "### Coverage"
+              echo
+              cat reports/coverage/summary.md
+            fi
+            if [[ -s reports/drift/summary.md && -f reports/ci/drift.log ]]; then
+              echo
+              echo "### Spec drift"
+              echo
+              cat reports/drift/summary.md
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-api-${{ env.ENV }}-attempt${{ github.run_attempt }}
+          path: |
+            allure-results/
+            reports/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Stop the Petstore container (make down)
+        if: ${{ always() && steps.up.outcome != 'skipped' }}
+        run: make down
+
+  contract:
+    name: contract
+    needs: verify
+    if: needs.verify.outputs.contract == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ENV: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.32"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      # Its own runner and a fresh container: fuzzing overwrites the seed data the other suites read.
+      - name: Start the Petstore container (make up)
+        id: up
+        run: make up
+
+      - name: make contract (fixed seed)
+        run: scripts/ci-stage.sh contract make contract
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## contract (local, fixed seed)"
+            echo
+            if [[ -s reports/ci/stages.md ]]; then cat reports/ci/stages.md; else echo "No stage ran."; fi
+            if [[ -s reports/contract/findings-fixed.md ]]; then
+              echo
+              echo "### Findings"
+              echo
+              head -n 200 reports/contract/findings-fixed.md
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-contract-attempt${{ github.run_attempt }}
+          path: |
+            allure-results/
+            reports/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Stop the Petstore container (make down)
+        if: ${{ always() && steps.up.outcome != 'skipped' }}
+        run: make down
+
+  load:
+    # NFR-02 k6 load smoke: informational, never gating (not in ci-ok's needs). Local only (rule 2).
+    name: load (non-gating)
+    needs: verify
+    if: needs.verify.outputs.load == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ENV: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start the Petstore container (make up)
+        id: up
+        run: make up
+
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+        with:
+          k6-version: "2.4.0"
+
+      - name: make load
+        run: make load
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## load (NFR-02, non-gating)"
+            echo
+            if [[ -s reports/k6/summary.md ]]; then cat reports/k6/summary.md; else echo "k6 wrote no summary."; fi
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the k6 summary
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: k6-summary-attempt${{ github.run_attempt }}
+          path: reports/k6/summary.json
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Stop the Petstore container (make down)
+        if: ${{ always() && steps.up.outcome != 'skipped' }}
+        run: make down
+
+  ci-ok:
+    # The single required status check on main. A job the plan did not ask for (workflow_dispatch) is
+    # skipped and counts as success; every other result fails this job. `load` is deliberately absent.
+    name: ci-ok
+    needs: [verify, api, contract]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the results of verify, api and contract
+        env:
+          VERIFY: ${{ needs.verify.result }}
+          API: ${{ needs.api.result }}
+          CONTRACT: ${{ needs.contract.result }}
+          WANT_API: ${{ needs.verify.outputs.api }}
+          WANT_CONTRACT: ${{ needs.verify.outputs.contract }}
+        run: |
+          fail=0
+          check() {
+            local job=$1 result=$2 wanted=$3
+            if [[ $result == success ]]; then
+              echo "$job: success"
+            elif [[ $result == skipped && $wanted == false ]]; then
+              echo "$job: skipped (not requested by this run's plan)"
+            else
+              echo "::error::$job: $result"
+              fail=1
+            fi
+          }
+          check verify "$VERIFY" true
+          check api "$API" "$WANT_API"
+          check contract "$CONTRACT" "$WANT_CONTRACT"
+          exit "$fail"

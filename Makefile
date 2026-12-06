@@ -3,7 +3,10 @@ ENV ?= local
 # (DEV-27, https://github.com/IlyaSilantyev/petstore-api-tests/issues/35). Parallel runs return once each worker
 # gets its own container. Tests stay parallel-safe; override with e.g. `WORKERS=4 make smoke`.
 WORKERS ?= 1
-PYTEST = uv run pytest --env $(ENV) -n $(WORKERS) --alluredir=allure-results --junitxml=reports/junit.xml
+# Extra pytest options, empty by default. CI (.github/workflows/tests.yml, M5.1) sets
+# PYTEST_ARGS="-W error::petstore.data.cleanup.CleanupWarning --clean-alluredir" so a failed cleanup fails the job.
+PYTEST_ARGS ?=
+PYTEST = uv run pytest --env $(ENV) -n $(WORKERS) --alluredir=allure-results --junitxml=reports/junit.xml $(PYTEST_ARGS)
 
 .PHONY: install verify lint typecheck unit models up down smoke regression contract contract-explore coverage drift clean
 
