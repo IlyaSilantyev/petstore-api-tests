@@ -29,9 +29,11 @@ on:
 permissions:
   contents: read
 
+# One group per event and ref: a manual run on main must not cancel main's push run (seen after PR #51).
+# Only pull-request runs cancel their predecessor; runs on main always finish.
 concurrency:
-  group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # One xdist worker (DEV-27: the local Petstore answers 500 on collection reads during concurrent writes).
