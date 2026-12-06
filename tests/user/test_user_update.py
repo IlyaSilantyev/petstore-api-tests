@@ -72,6 +72,7 @@ def test_update_unknown_user(api: PetstoreClient, cleanup: CleanupRegistry) -> N
     result.validate()
     gone = api.user.get_user_by_name(user.username)
     assert gone.status == 404, gone
+    gone.validate()
 
 
 def _malformed(user: User) -> UserBody:
