@@ -22,7 +22,7 @@ from typing import Final
 
 import pytest
 
-ALLURE_ID_PATTERN: Final = re.compile(r"^(PET|STO|USR|E2E|NFR)-\d{2}$")
+ALLURE_ID_PATTERN: Final = re.compile(r"^(PET|STO|USR|E2E|NFR|CON)-\d{2}$")
 SUITE_MARKERS: Final = frozenset({"smoke", "regression", "negative", "contract", "e2e", "known_issue"})
 WRITES_MARKER: Final = "writes"
 LOCAL_ONLY_MARKER: Final = "local_only"
