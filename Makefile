@@ -5,7 +5,7 @@ ENV ?= local
 WORKERS ?= 1
 PYTEST = uv run pytest --env $(ENV) -n $(WORKERS) --alluredir=allure-results --junitxml=reports/junit.xml
 
-.PHONY: install verify lint typecheck unit models up down smoke regression contract contract-explore coverage clean
+.PHONY: install verify lint typecheck unit models up down smoke regression contract contract-explore coverage drift clean
 
 install:
 	uv sync
@@ -55,6 +55,14 @@ contract-explore:
 # Report from reports/coverage/raw-*.jsonl (written by any suite run). Exit 2 when there are no records.
 coverage:
 	uv run python scripts/coverage_report.py
+
+# Pinned-spec checksums plus the spec served by ENV vs openapi/swagger.json (scripts/spec_drift.py).
+# Exit 0 no drift, 1 drift or checksum mismatch, 2 cannot fetch or parse. SPEC_URL overrides the env's spec_url
+# (PETSTORE_BASE_URL does not change it); DRIFT_ARGS=--public does one GET of the public spec instead.
+SPEC_URL ?=
+DRIFT_ARGS ?=
+drift:
+	uv run python scripts/spec_drift.py --env $(ENV) $(if $(SPEC_URL),--spec-url $(SPEC_URL)) $(DRIFT_ARGS)
 
 clean:
 	rm -rf allure-results reports .pytest_cache .mypy_cache .ruff_cache
