@@ -6,8 +6,9 @@ Run it with ``make drift``. Two checks run every time, a third on request:
    committed checksum files (``openapi/<name>.sha256``, ``shasum -a 256`` format). A pinned spec is only ever
    changed by fetching it again and updating its checksum in the same commit.
 2. **Served-spec check** (default). ``GET`` the spec from ``settings.spec_url`` of ``--env`` (``local`` by
-   default; ``--spec-url`` overrides it, because ``PETSTORE_BASE_URL`` does not change ``spec_url``) and
-   compare it with ``openapi/swagger.json`` semantically: parsed JSON, key order ignored.
+   default; ``spec_url`` follows ``PETSTORE_BASE_URL`` as ``<base>/swagger.json`` unless ``PETSTORE_SPEC_URL``
+   is set, and ``--spec-url`` overrides both) and compare it with ``openapi/swagger.json`` semantically:
+   parsed JSON, key order ignored.
 3. **Public check** (``--public`` or ``--env public``, replaces check 2). One read-only ``GET`` of the public
    site's swagger.json, compared with ``openapi/swagger.public.json`` the same way. CLAUDE.md rule 2 bans
    fuzzing and load against the public site, not this single GET. Never call it from unit tests.

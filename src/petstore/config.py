@@ -4,6 +4,7 @@ Usage::
 
     settings = load_settings("local")
     settings.base_url  # "http://localhost:8080/api", or $PETSTORE_BASE_URL when set
+    settings.spec_url  # $PETSTORE_SPEC_URL, else "<$PETSTORE_BASE_URL>/swagger.json", else the file's value
 
 ``config/`` is found relative to the repository root, so the current directory does not matter.
 """
@@ -21,7 +22,17 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = REPO_ROOT / "config"
 
 BASE_URL_ENV_VAR = "PETSTORE_BASE_URL"
-"""Overrides ``base_url`` (the compose ``tests`` runner reaches the SUT at ``http://petstore:8080/api``)."""
+"""Overrides ``base_url`` (the compose ``tests`` runner reaches the SUT at ``http://petstore:8080/api``).
+Unless :data:`SPEC_URL_ENV_VAR` is set, ``spec_url`` follows it as ``<base>/swagger.json`` (G4, M4.5)."""
+SPEC_URL_ENV_VAR = "PETSTORE_SPEC_URL"
+"""Overrides ``spec_url`` explicitly; wins over the value derived from :data:`BASE_URL_ENV_VAR`."""
+SPEC_FILE_NAME = "swagger.json"
+"""Where the server serves its spec, relative to the base URL."""
+
+
+def spec_url_for(base_url: str) -> str:
+    """The spec URL the server at ``base_url`` serves (``<base>/swagger.json``)."""
+    return f"{base_url.rstrip('/')}/{SPEC_FILE_NAME}"
 
 
 class Settings(BaseModel):
@@ -53,7 +64,11 @@ def available_envs(config_dir: Path = CONFIG_DIR) -> list[str]:
 
 
 def load_settings(env: str, *, config_dir: Path = CONFIG_DIR) -> Settings:
-    """Load ``config_dir/<env>.yaml`` and apply the ``PETSTORE_BASE_URL`` override.
+    """Load ``config_dir/<env>.yaml`` and apply the environment-variable overrides.
+
+    ``PETSTORE_BASE_URL`` replaces ``base_url``. ``spec_url`` is ``PETSTORE_SPEC_URL`` when set; otherwise,
+    when ``PETSTORE_BASE_URL`` is set, it is derived from it (``<base>/swagger.json``); otherwise the file's
+    value.
 
     Raises:
         UnknownEnvironmentError: ``env`` has no config file; the message lists the available names.
@@ -69,4 +84,8 @@ def load_settings(env: str, *, config_dir: Path = CONFIG_DIR) -> Settings:
     override = os.environ.get(BASE_URL_ENV_VAR)
     if override:
         data["base_url"] = override
+        data["spec_url"] = spec_url_for(override)
+    spec_override = os.environ.get(SPEC_URL_ENV_VAR)
+    if spec_override:
+        data["spec_url"] = spec_override
     return Settings.model_validate(data)
