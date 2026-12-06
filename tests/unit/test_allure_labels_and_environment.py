@@ -37,7 +37,7 @@ ROOT_CONFTEST = Path(__file__).resolve().parents[1] / "conftest.py"
 
 def test_catalogue_has_every_scenario_with_a_priority() -> None:
     priorities = load_priorities(CATALOGUE_PATH)
-    assert len(priorities) == 58  # catalogue heading: 58 IDs
+    assert len(priorities) == 59  # catalogue heading: 59 IDs (CON-01 added at M4.1)
     assert set(priorities.values()) == {"P1", "P2", "P3"}
     assert priorities["PET-01"] == "P1"
     assert priorities["PET-13"] == "P3"

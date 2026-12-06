@@ -15,13 +15,13 @@
     "name": "Infrastructure",
     "description": "Connection errors and timeouts (httpx/httpcore, poll_until), or 502/503/504 still returned after the HTTP-layer retries.",
     "matchedStatuses": ["failed", "broken"],
-    "messageRegex": "(?s)(?:(?:httpx|httpcore)\\.\\w+|ConnectionError|ConnectionRefusedError|ConnectionResetError|TimeoutError|petstore\\.utils\\.polling\\.PollTimeoutError): .*|(?:AssertionError|petstore\\.utils\\.schema\\.UndocumentedResponse|petstore\\.errors\\.ContractError): .*-> 50[234]\\b.*"
+    "messageRegex": "(?s)(?:(?:httpx|httpcore)\\.\\w+|ConnectionError|ConnectionRefusedError|ConnectionResetError|TimeoutError|petstore\\.utils\\.polling\\.PollTimeoutError): .*|(?:AssertionError|petstore\\.utils\\.schema\\.UndocumentedResponse|petstore\\.errors\\.ContractError|petstore\\.contract\\.runner\\.UnexpectedFinding): .*-> 50[234]\\b.*"
   },
   {
     "name": "Product defect (5xx)",
     "description": "The server answered a 5xx other than 502/503/504 (a status assertion or an undocumented-response error naming it).",
     "matchedStatuses": ["failed", "broken"],
-    "messageRegex": "(?s)(?!.*-> 50[234]\\b)(?:AssertionError|petstore\\.utils\\.schema\\.UndocumentedResponse|petstore\\.errors\\.ContractError): .*-> 5\\d\\d\\b.*"
+    "messageRegex": "(?s)(?!.*-> 50[234]\\b)(?:AssertionError|petstore\\.utils\\.schema\\.UndocumentedResponse|petstore\\.errors\\.ContractError|petstore\\.contract\\.runner\\.UnexpectedFinding): .*-> 5\\d\\d\\b.*"
   },
   {
     "name": "Contract violation (schema)",
@@ -33,7 +33,7 @@
     "name": "Undocumented response",
     "description": "A status that is neither documented nor covered by a G1 override (UndocumentedResponse / ContractError); record a deviation before accepting it.",
     "matchedStatuses": ["failed", "broken"],
-    "messageRegex": "(?s)(?!.*-> 5\\d\\d\\b)petstore\\.(?:utils\\.schema\\.UndocumentedResponse|errors\\.ContractError): .*"
+    "messageRegex": "(?s)(?!.*-> 5\\d\\d\\b)petstore\\.(?:utils\\.schema\\.UndocumentedResponse|errors\\.ContractError|contract\\.runner\\.UnexpectedFinding): .*"
   },
   {
     "name": "Precondition failed",
@@ -51,6 +51,6 @@
     "name": "Test defect",
     "description": "Any other failure: an assertion or error that none of the categories above explains.",
     "matchedStatuses": ["failed", "broken"],
-    "messageRegex": "(?s)(?!\\[XPASS\\(strict\\)\\] DEV-\\d+:)(?!NFR-\\d+ soft breach: )(?!(?:(?:httpx|httpcore)\\.\\w+|ConnectionError|ConnectionRefusedError|ConnectionResetError|TimeoutError|petstore\\.utils\\.polling\\.PollTimeoutError): )(?!(?:AssertionError|petstore\\.utils\\.schema\\.UndocumentedResponse|petstore\\.errors\\.ContractError): .*-> 5\\d\\d\\b)(?!petstore\\.utils\\.schema\\.SchemaViolation: )(?!petstore\\.(?:utils\\.schema\\.UndocumentedResponse|errors\\.ContractError): )(?!petstore\\.(?:errors\\.(?:PreconditionFailed|ReadOnlyEnvironmentError)|data\\.factories\\.CreateFailed): ).*"
+    "messageRegex": "(?s)(?!\\[XPASS\\(strict\\)\\] DEV-\\d+:)(?!NFR-\\d+ soft breach: )(?!(?:(?:httpx|httpcore)\\.\\w+|ConnectionError|ConnectionRefusedError|ConnectionResetError|TimeoutError|petstore\\.utils\\.polling\\.PollTimeoutError): )(?!(?:AssertionError|petstore\\.utils\\.schema\\.UndocumentedResponse|petstore\\.errors\\.ContractError|petstore\\.contract\\.runner\\.UnexpectedFinding): .*-> 5\\d\\d\\b)(?!petstore\\.utils\\.schema\\.SchemaViolation: )(?!petstore\\.(?:utils\\.schema\\.UndocumentedResponse|errors\\.ContractError|contract\\.runner\\.UnexpectedFinding): )(?!petstore\\.(?:errors\\.(?:PreconditionFailed|ReadOnlyEnvironmentError)|data\\.factories\\.CreateFailed): ).*"
   }
 ]
