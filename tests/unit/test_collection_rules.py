@@ -43,12 +43,14 @@ def fake_item(*decorators: Any, fixtures: tuple[str, ...] = (), nodeid: str = "t
     return cast(pytest.Item, item)
 
 
-@pytest.mark.parametrize("value", ["PET-01", "STO-11", "USR-14", "E2E-02", "NFR-01"])
+@pytest.mark.parametrize("value", ["PET-01", "STO-11", "USR-14", "E2E-02", "NFR-01", "CON-01"])
 def test_valid_allure_ids(value: str) -> None:
     assert ALLURE_ID_PATTERN.match(value)
 
 
-@pytest.mark.parametrize("value", ["PET-1", "PET-001", "pet-01", "NEW-USR-1", "ORD-01", " PET-01"])
+@pytest.mark.parametrize(
+    "value", ["PET-1", "PET-001", "pet-01", "NEW-USR-1", "ORD-01", " PET-01", "CON-1", "CON-001"]
+)
 def test_invalid_allure_ids(value: str) -> None:
     assert not ALLURE_ID_PATTERN.match(value)
 
@@ -69,7 +71,7 @@ def test_each_violation_is_reported() -> None:
     two = fake_item(allure.id("PET-01"), allure.id("PET-02"), pytest.mark.smoke)
     assert rule_violations(two) == ["needs exactly one @allure.id, has 2: ['PET-01', 'PET-02']"]
     bad = rule_violations(fake_item(allure.id("PET-1"), pytest.mark.smoke))
-    assert bad == ["@allure.id('PET-1') does not match ^(PET|STO|USR|E2E|NFR)-\\d{2}$"]
+    assert bad == ["@allure.id('PET-1') does not match ^(PET|STO|USR|E2E|NFR|CON)-\\d{2}$"]
     assert rule_violations(fake_item(allure.id("PET-01"))) == [
         "needs a suite marker: one of contract, e2e, known_issue, negative, regression, smoke"
     ]
