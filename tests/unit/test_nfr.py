@@ -63,7 +63,9 @@ def test_population_excludes_setup_cleanup_and_calls_outside_tests_and_counts_re
 def test_verdicts() -> None:
     twenty = [rec(float(ms)) for ms in range(1, 21)]
     assert nfr.build_report(twenty, "local").verdict == nfr.PASS
-    assert nfr.build_report(twenty[:19], "local").verdict == nfr.INSUFFICIENT
+    assert nfr.MIN_SAMPLES == 10  # G4 (M4.5): lowered from 20
+    assert nfr.build_report(twenty[:10], "local").verdict == nfr.PASS
+    assert nfr.build_report(twenty[:9], "local").verdict == nfr.INSUFFICIENT
     assert nfr.build_report(twenty, "public").verdict == nfr.NOT_APPLICABLE
     assert nfr.build_report([], "local").verdict == nfr.INSUFFICIENT
     # p95 is the 19th of 20: 18 fast + 2 slow -> p95 slow -> breach
@@ -89,8 +91,9 @@ def test_report_contents_and_allure_mapping() -> None:
     assert categorize("failed", report.message) == ["Soft NFR breach (does not fail the run)"]
     text = report.render_text()
     assert "samples: 20   p50: 10 ms   p95: 950 ms   max: 1200 ms" in text
-    assert nfr.build_report(slow[:18], "local").allure_status == "skipped"
-    assert nfr.build_report(slow[:18], "local").message.startswith("NFR-01 insufficient samples: 18 < 20")
+    assert nfr.build_report(slow[:9], "local").allure_status == "skipped"
+    assert nfr.build_report(slow[:9], "local").message.startswith("NFR-01 insufficient samples: 9 < 10")
+    assert nfr.build_report(slow[:10], "local").allure_status == "passed"  # 10 fast samples: a verdict
     assert nfr.build_report(slow, "public").message.startswith("NFR-01 not applicable: env 'public'")
     assert nfr.build_report([rec(1.0)] * 20, "local").allure_status == "passed"
     assert "(none)" in nfr.build_report([], "local").render_text()
@@ -196,7 +199,7 @@ def test_wired_smoke_run_merges_workers(tmp_path: Path) -> None:
 def test_wired_smoke_run_with_few_samples_and_non_smoke_runs(tmp_path: Path) -> None:
     done = run_smoke(tmp_path, 3, "-m", "smoke", "-p", "no:xdist")
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "NFR-01 insufficient samples: 6 < 20" in done.stdout
+    assert "NFR-01 insufficient samples: 6 < 10" in done.stdout
     (tmp_path / "nfr" / "nfr-01.json").unlink()
     done = run_smoke(tmp_path, 3, "-p", "no:xdist")  # not a -m smoke run: no report
     assert done.returncode == 0, done.stdout + done.stderr

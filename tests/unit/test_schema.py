@@ -264,7 +264,34 @@ def test_observed_error_rows_from_the_g2_pre_review_and_m2_6() -> None:
         ("DEV-09", "PUT", "/user/{username}", 415, m26_415),
         ("DEV-09", "POST", "/user/createWithArray", 400, m26_dev28),  # owner: DEV-09, not DEV-28
         ("DEV-09", "POST", "/user/createWithList", 400, m26_dev28),
+        # G4 (M4.5): NEW-1 from the contract stage, zero-part multipart
+        ("DEV-09", "POST", "/pet/{petId}/uploadImage", 400, M45_UPLOAD),
     }
+
+
+M45_UPLOAD = "M4.5/uploadImage-zero-parts-local.txt"
+
+
+@pytest.mark.parametrize("url", ["/uploadImage"])
+def test_upload_image_zero_part_400_validates_under_dev09(url: str) -> None:
+    """G4 (M4.5) item 2: NEW-1 is DEV-09; the evidence body (a leaked Java exception) is an ApiResponse."""
+    row = find_override("POST", "/pet/{petId}/uploadImage", 400)
+    assert row is not None
+    assert (row.dev_id, row.schema_ref, row.evidence) == ("DEV-09", API_RESPONSE, M45_UPLOAD)
+    found = [e for e in exchanges(M45_UPLOAD) if e.method == "POST" and url in e.url and e.status == 400]
+    assert len(found) == 3  # close delimiter only, empty body, unknown pet
+    for exchange in found:
+        assert json.loads(exchange.body) == {
+            "code": 400,
+            "type": "unknown",
+            "message": "org.jvnet.mimepull.MIMEParsingException: Missing start boundary",
+        }
+        validate_response(exchange.result("/pet/{petId}/uploadImage"))
+    control = find(M45_UPLOAD, "POST", url, 200)  # one empty part -> 200 (DEV-25)
+    validate_response(control.result("/pet/{petId}/uploadImage"))
+    # Only the 400 is accepted: another undocumented status on uploadImage is still a failure.
+    with pytest.raises(UndocumentedResponse):
+        validate_response(make_result("POST", "/pet/{petId}/uploadImage", 404, {"code": 404}))
 
 
 M26_415 = "M2.6/415-text-plain-local.txt"

@@ -62,8 +62,9 @@ load:
 	ENV=$(ENV) ./perf/k6/run.sh
 
 # Pinned-spec checksums plus the spec served by ENV vs openapi/swagger.json (scripts/spec_drift.py).
-# Exit 0 no drift, 1 drift or checksum mismatch, 2 cannot fetch or parse. SPEC_URL overrides the env's spec_url
-# (PETSTORE_BASE_URL does not change it); DRIFT_ARGS=--public does one GET of the public spec instead.
+# Exit 0 no drift, 1 drift or checksum mismatch, 2 cannot fetch or parse. The env's spec_url follows
+# PETSTORE_BASE_URL (<base>/swagger.json) unless PETSTORE_SPEC_URL is set; SPEC_URL (--spec-url) overrides both.
+# DRIFT_ARGS=--public does one GET of the public spec instead.
 SPEC_URL ?=
 DRIFT_ARGS ?=
 drift:

@@ -25,7 +25,7 @@ GitHub issue (label `deviation` plus its class); review dates are quarterly.
 | DEV-06 | PUT /user/{username} documents no success response | spec defect | USR-08 | [#9](https://github.com/IlyaSilantyev/petstore-api-tests/issues/9) |
 | DEV-07 | DELETE /user/{username} documents no success response | spec defect | USR-10 | [#10](https://github.com/IlyaSilantyev/petstore-api-tests/issues/10) |
 | DEV-08 | User creates and logout document only `default` | spec defect | USR-01..04, USR-13 | [#11](https://github.com/IlyaSilantyev/petstore-api-tests/issues/11) |
-| DEV-09 | No 4xx response has a schema; error bodies are inconsistent | spec defect | all negative scenarios; 415: PET-05, PET-25, STO-06, USR-02, USR-03, USR-04, USR-14; 406: STO-12 | [#12](https://github.com/IlyaSilantyev/petstore-api-tests/issues/12) |
+| DEV-09 | No 4xx response has a schema; error bodies are inconsistent | spec defect | all negative scenarios; 415: PET-05, PET-25, STO-06, USR-02, USR-03, USR-04, USR-14; 406: STO-12; uploadImage 400: CON-01 | [#12](https://github.com/IlyaSilantyev/petstore-api-tests/issues/12) |
 | DEV-10 | `$ref` sibling `xml` in Pet.tags.items | spec defect | PET-03 | [#13](https://github.com/IlyaSilantyev/petstore-api-tests/issues/13) |
 | DEV-11 | Documented security (api_key, petstore_auth) is not enforced | accept as known issue | PET-21, STO-11 | [#14](https://github.com/IlyaSilantyev/petstore-api-tests/issues/14) |
 | DEV-12 | 11 operations have no description | accept as known issue | none | [#15](https://github.com/IlyaSilantyev/petstore-api-tests/issues/15) |
@@ -128,7 +128,7 @@ Counts: 28 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the o
 - Ticket: [#11](https://github.com/IlyaSilantyev/petstore-api-tests/issues/11)        - Review date: 2027-03-03
 
 ### DEV-09: No 4xx response has a schema; error bodies are inconsistent
-- Operation: all 20 operations        - Scenario IDs: PET-04, PET-05, PET-08, PET-09, PET-12, PET-15, PET-16, PET-18, PET-20, PET-23, PET-25, STO-05, STO-06, STO-08, STO-10, STO-12, USR-02, USR-03, USR-04, USR-06, USR-09, USR-12, USR-14 (415: PET-05, PET-25, STO-06, USR-02, USR-03, USR-04, USR-14; 406: STO-12; both G3)
+- Operation: all 20 operations        - Scenario IDs: PET-04, PET-05, PET-08, PET-09, PET-12, PET-15, PET-16, PET-18, PET-20, PET-23, PET-25, STO-05, STO-06, STO-08, STO-10, STO-12, USR-02, USR-03, USR-04, USR-06, USR-09, USR-12, USR-14, CON-01 (415: PET-05, PET-25, STO-06, USR-02, USR-03, USR-04, USR-14; 406: STO-12; both G3; uploadImage 400: CON-01, G4)
 - Spec says: 23 of 36 documented responses (every 400/404/405) have no `schema`
 - Actual (local): three shapes: not-found lookups `{"code":1,"type":"error","message":"Pet not found"}`; other errors
   `{"code":<status>,"type":"unknown","message":...}`; DELETE /pet and DELETE /user 404 → **empty body**
@@ -142,6 +142,12 @@ Counts: 28 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the o
 - Also DEV-09 (owner, 2026-12-04): POST /user/createWithArray and /createWithList with a body that is not JSON at
   all → `400 {"code":400,"type":"unknown","message":"bad input"}` (correct behaviour, undocumented); override rows
   cite DEV-09. Evidence: docs/evidence/M2.6/DEV-28-createWith-malformed-local.txt. Truncated JSON → 500 is DEV-28
+- Also DEV-09 (owner, G4 on 2026-12-06; NEW-1 of the M4.1 contract stage, CON-01): POST /pet/{petId}/uploadImage
+  with a multipart body that has zero parts (only the close delimiter, or empty) → `400 {"code":400,"type":"unknown",
+  "message":"org.jvnet.mimepull.MIMEParsingException: Missing start boundary"}`, whether or not the pet exists (the
+  parse fails before the lookup); one empty part → 200 (DEV-25). Malformed under RFC 2046, so a 400 is reasonable;
+  undocumented (the spec lists only 200). The message leaks a Java exception class name (same pattern as DEV-14).
+  Override row cites DEV-09. Evidence: docs/evidence/M4.5/uploadImage-zero-parts-local.txt
 - Class: spec defect (rule 6 cannot be applied to errors)
 - Test impact: validate non-empty error bodies against `definitions.ApiResponse` (they match it); allow an empty body
   on any 4xx (G2 pre-review 2026-12-03, was: only on DELETE 404); do not assert `code` equals the HTTP status
@@ -320,6 +326,10 @@ Counts: 28 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the o
 - Spec says: `400 Invalid username supplied`   - Actual (local): whitespace-only and percent-encoded special usernames
   → 404 (GET with error body, DELETE empty)   - Actual (public): not probed
 - Evidence: docs/evidence/M1.4/USR-400-probes-local.txt
+- Note (G4, 2026-12-06; seen by the M4.1 contract stage): a username with a NUL character in the path
+  (`GET`/`DELETE /user/%00x`) gets a Jetty-level HTML `400 Bad Message` from the servlet container, before the
+  application. That is not an API response (no ApiResponse body, not produced by the operation), so it does not
+  satisfy the documented 400 and the two 400 rows stay GAP
 - Class: spec defect (documented response with no reachable trigger; any string is a valid username)
 - Test impact: the two 400 rows stay GAP with this reference (NEW-USR-1/3 were dropped at G1). Since G3 (P-01) the
   404 the server returns is asserted as passing rows with `deviation_link("DEV-26")`: USR-07 T2 and USR-10

@@ -26,8 +26,10 @@ from petstore.utils.coverage_report import (
     CoverageReport,
     Thresholds,
     build_report,
+    load_response_targets,
     load_spec,
     main,
+    parse_response_targets,
     render_html,
     render_summary,
     spec_operations,
@@ -441,7 +443,19 @@ def test_json_and_summary() -> None:
     report = report_of([*full_records(skip=DEV26), rec("GET", "/pet/{petId}", 500)])
     data = report.to_json()
     assert data["summary"]["operations"] == {"covered": 20, "total": 20, "percent": 100.0}
-    assert data["summary"]["responses"] == {"covered": 34, "total": 36, "percent": 94.4}
+    assert data["summary"]["responses"] == {
+        "covered": 34,
+        "total": 36,
+        "percent": 94.4,
+        "definition": "observed or targeted by a known issue (gated)",
+    }
+    assert data["summary"]["responses_observed"] == {
+        "covered": 34,
+        "total": 36,
+        "percent": 94.4,
+        "gated": False,
+    }
+    assert data["summary"]["responses_targeted"] == 0
     assert data["summary"]["responses_reachable"] == {
         "covered": 34,
         "total": 34,
@@ -463,8 +477,11 @@ def test_json_and_summary() -> None:
     summary = render_summary(report)
     assert "| Operations | 20/20 (100.0%) | 100% (20/20) | meets target | no (threshold 0) |" in summary
     assert (
-        "| Documented responses (gate denominator: all 36) | 34/36 (94.4%) | 90% (33/36) | meets target "
-        "| no (threshold 0) |"
+        "| Documented responses covered (observed or targeted by a known issue; gate denominator: all 36) "
+        "| 34/36 (94.4%) | 90% (33/36) | meets target | no (threshold 0) |"
+    ) in summary
+    assert (
+        "| Documented responses observed | 34/36 (94.4%) | information only | - | no (never gated) |"
     ) in summary
     assert (
         "| Reachable responses (without DEV-26) | 34/34 (100.0%) | information only | - | no (never gated) |"
@@ -487,7 +504,8 @@ def test_gate_wording_without_and_with_enforced_thresholds() -> None:
     assert "FAIL" not in info
     assert "| Operations | 1/20 (5.0%) | 100% (20/20) | below target | no (threshold 0) |" in info
     assert "| 1/36 (2.8%) | 90% (33/36) | below target | no (threshold 0) |" in info
-    assert "gated on all 36 (33/36 = 90%); the reachable 34 (without DEV-26) is information only" in info
+    assert "gated on all 36 (33/36 = 90%), counted as covered: observed, or targeted by a known issue" in info
+    assert "the reachable 34 (without DEV-26) are information only" in info
     html = render_html(report_of(low))
     assert "FAIL" not in html
     assert "gate denominator: all 36" in html
@@ -604,3 +622,140 @@ def test_script_entry_point_exit_code(tmp_path: Path) -> None:
     assert done.returncode == 2
     assert "no raw records" in done.stderr
     assert SPEC_PATH == ROOT / "openapi" / "swagger.json"
+
+
+# G4 (M4.5) item 1: targeted coverage. A documented pair counts as covered when a known_issue test that
+# section 1 of the traceability matrix maps to it called the operation.
+
+MATRIX = """# Matrix
+
+## 1. Response matrix
+
+| Method | Path | Status | Scenario IDs | Notes |
+| --- | --- | --- | --- | --- |
+| PUT | /pet | 404 | PET-08 | updatePet |
+| GET | /user/{username} | 400 | GAP | DEV-26 |
+| GET | /pet/findByStatus | 200 | PET-10, E2E-02 | |
+
+## 2. Undocumented responses
+
+| Method | Path | Status | Scenario IDs | Notes |
+| --- | --- | --- | --- | --- |
+| POST | /pet | 200 | PET-01 | not section 1 |
+"""
+
+
+def test_parse_response_targets_reads_section_1_only() -> None:
+    targets = parse_response_targets(MATRIX)
+    assert targets == {
+        ("PUT", "/pet", "404"): frozenset({"PET-08"}),
+        ("GET", "/user/{username}", "400"): frozenset(),
+        ("GET", "/pet/findByStatus", "200"): frozenset({"PET-10", "E2E-02"}),
+    }
+
+
+@pytest.mark.parametrize(
+    ("markdown", "message"),
+    [
+        ("# no section", "no section"),
+        ("## 1. Response matrix\n\nno table\n", "no response rows"),
+        (
+            "## 1. R\n| Method | Path | Status | Scenario IDs |\n| GET | /x | 200 | PET-1 |\n",
+            "not scenario IDs",
+        ),
+    ],
+)
+def test_parse_response_targets_rejects_a_broken_matrix(markdown: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        parse_response_targets(markdown)
+
+
+def test_the_repository_matrix_maps_all_36_documented_pairs() -> None:
+    targets = load_response_targets()
+    documented = {(op.method, op.path, status) for op in OPERATIONS for status in op.statuses}
+    assert set(targets) == documented
+    assert {key for key, ids in targets.items() if not ids} == DEV26  # the only GAP rows
+    assert targets[("PUT", "/pet", "404")] == frozenset({"PET-08"})
+    assert all("CON-01" not in ids for ids in targets.values())  # CON-01 targets no response
+
+
+def test_a_known_issue_test_mapped_to_the_pair_covers_it() -> None:
+    """PET-08 (known_issue DEV-15) gets a 200 instead of the documented 404: covered, not observed."""
+    targeted = rec("PUT", "/pet", 200, allure_id="PET-08", known_issue="DEV-15", node="t.py::test_pet08")
+    report = report_of([targeted])
+    row = response(report, "PUT", "/pet", "404")
+    assert (row.observed, row.covered, row.state) == (False, True, "targeted")
+    assert (row.targeted, row.targeted_by) == (("DEV-15",), ("PET-08",))
+    assert (report.responses_observed, report.responses_covered, report.responses_targeted) == (0, 1, 1)
+    assert report.responses_gate.covered == 1  # the gate counts covered
+    data = report.to_json()
+    put404 = next(
+        r for r in data["responses"] if (r["method"], r["path"], r["status"]) == ("PUT", "/pet", "404")
+    )
+    assert put404["hits"] == []  # no observed hit
+    assert (put404["state"], put404["targeted"], put404["targeted_by"]) == (
+        "targeted",
+        ["DEV-15"],
+        ["PET-08"],
+    )
+    assert data["summary"]["responses"]["covered"] == 1
+    assert data["summary"]["responses_observed"]["covered"] == 0
+    html = render_html(report)
+    assert escape("targeted by a known issue (DEV-15: PET-08)") in html
+    assert '<tr class="targeted">' in html
+    assert "Targeted by a known issue (covered, not observed): `PUT /pet 404` (DEV-15)" in render_summary(
+        report
+    )
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        rec("PUT", "/pet", 200, allure_id="PET-08"),  # mapped, but not a known_issue test
+        rec("PUT", "/pet", 200, allure_id="PET-07", known_issue="DEV-02"),  # known issue, not mapped to 404
+        rec("POST", "/pet", 200, allure_id="PET-08", known_issue="DEV-15"),  # mapped test, other operation
+        rec("PUT", "/pet", 200, allure_id="PET-08", known_issue="DEV-15", cleanup=True),  # cleanup call
+        rec("PUT", "/pet", 200, known_issue="DEV-15"),  # no allure.id
+    ],
+)
+def test_targeting_needs_a_mapped_known_issue_test_calling_the_operation(record: RecordedCall) -> None:
+    row = response(report_of([record]), "PUT", "/pet", "404")
+    assert (row.covered, row.state, row.targeted) == (False, "uncovered", ())
+
+
+def test_gap_rows_are_never_targeted() -> None:
+    record = rec("GET", "/user/{username}", 404, allure_id="USR-07", known_issue="DEV-26")
+    report = report_of([record])
+    row = response(report, "GET", "/user/{username}", "400")
+    assert (row.covered, row.targeted, row.unreachable) == (False, (), "DEV-26")
+    assert response(report, "GET", "/user/{username}", "404").state == "observed"
+
+
+def test_observed_wins_over_targeted_and_both_numbers_reach_the_gate() -> None:
+    """Full observed coverage minus PUT /pet 404 and the DEV-26 pairs: 33 observed, 34 covered with PET-08."""
+    skip = DEV26 | {("PUT", "/pet", "404")}
+    targeted = rec("PUT", "/pet", 200, allure_id="PET-08", known_issue="DEV-15")
+    report = report_of([*full_records(skip=skip), targeted], Thresholds(responses=94))
+    assert (report.responses_observed, report.responses_covered) == (33, 34)
+    assert report.responses_meets_target
+    assert report.threshold_failures == []  # 94.4% covered >= 94%; observed would be 91.7%
+    observed_only = report_of(full_records(skip=skip), Thresholds(responses=94))
+    assert observed_only.threshold_failures == ["documented responses 91.7% < 94%"]
+    both = report_of(
+        [*full_records(skip=DEV26), rec("PUT", "/pet", 200, allure_id="PET-08", known_issue="DEV-15")]
+    )
+    assert response(both, "PUT", "/pet", "404").state == "observed"
+    assert both.responses_targeted == 0
+
+
+def test_main_reads_the_traceability_argument(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    write_raw(tmp_path, [rec("PUT", "/pet", 200, allure_id="PET-08", known_issue="DEV-15")])
+    matrix = tmp_path / "matrix.md"
+    matrix.write_text(MATRIX, encoding="utf-8")
+    assert main(["--input-dir", str(tmp_path), "--traceability", str(matrix)]) == EXIT_OK
+    data = json.loads((tmp_path / "coverage.json").read_text(encoding="utf-8"))
+    assert (data["summary"]["responses"]["covered"], data["summary"]["responses_observed"]["covered"]) == (
+        1,
+        0,
+    )
+    capsys.readouterr()

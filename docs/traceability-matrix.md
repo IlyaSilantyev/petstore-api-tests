@@ -1,6 +1,7 @@
 # Traceability matrix (M1.3)
 
-Spec: `openapi/swagger.json` (1.0.9, pinned in M1.2). Catalogue: `docs/test-plan-catalogue.md` section 6 (58 IDs: 52 plus PET-25..28 and USR-14 after G1, and STO-12 after G3).
+Spec: `openapi/swagger.json` (1.0.9, pinned in M1.2). Catalogue: `docs/test-plan-catalogue.md` section 6 (59 IDs: 52 plus PET-25..28 and USR-14 after G1, STO-12 after G3,
+and CON-01 after M4.1).
 
 ## Totals
 
@@ -10,10 +11,24 @@ Spec: `openapi/swagger.json` (1.0.9, pinned in M1.2). Catalogue: `docs/test-plan
 | Documented responses mapped to a scenario | **34/36** (N = 36, recounted for 1.0.9 in `docs/spec-diff.md`; 29/36 before G1) |
 | Gaps (documented response, no scenario) | **2** (400 on GET and DELETE /user/{username}: no trigger exists, DEV-26). G1 approved PET-25..28 and USR-14 for the other 5 |
 | Undocumented responses the catalogue expects | **13** (406 on GET /store/inventory added at G3) |
+| Catalogue IDs | **59** (CON-01 added at M4.1: all 20 operations, see section 3) |
 | Catalogue IDs that map to nothing documented | **7** (PET-01, PET-03, PET-18, PET-21, PET-23, NFR-01, NFR-02) |
+| Run-time response coverage (coverage report, G4) | **observed** x/36 and **covered** y/36, gated on y (below) |
 
 Note: since G1, PET-27 covers the only documented response of POST /pet/{petId} (405), so all 20 operations have
 at least one documented response mapped.
+
+**Targeted coverage (G4, 2026-12-06).** The coverage report (`make coverage`, `src/petstore/utils/coverage_report.py`)
+reads section 1 of this file. A documented (operation, status) pair is **covered** when a test observes it in the
+run, **or** when a `known_issue` test whose `allure.id` is listed for that pair in section 1 called that operation
+in the run ("targeted by a known issue", shown with its DEV-ID). The report gives both numbers, "observed x/36" and
+"covered (observed or targeted by a known issue) y/36"; `--fail-under-responses` and the `*_meets_target` fields use
+y. `GAP` rows can never be targeted: the two DEV-26 rows stay uncovered. Expected on a full regression run:
+observed 21/36, covered 34/36.
+
+CON-01 is deliberately not listed in section 1: it fuzzes every operation with positive data and targets no
+particular response (it does not write coverage records; its `known_issue` item, `GET /user/login` under DEV-23,
+must not mark a pair as targeted).
 
 ## 1. Response matrix (documented operation–response pairs)
 
@@ -146,4 +161,5 @@ formally documents every status code, so their actual codes are recorded in M1.4
 | E2E-01 | POST /user default; GET /user/login 200; POST /pet 200 (u); POST /store/order 200; GET /store/inventory 200 | |
 | E2E-02 | POST /store/order 200; PUT /pet 200 (u); GET /pet/findByStatus 200 | |
 | NFR-01 | Response time of the smoke tests (no specific response) | **FLAG** (non-functional, expected) |
+| CON-01 | All 20 operations (Schemathesis, positive data): whatever documented or overridden response each example gets; not listed in section 1 (no targeted response) | added at M4.1; `GET /user/login` known_issue (DEV-23) in the fixed stage |
 | NFR-02 | k6 load smoke, local only (no specific response) | **FLAG** (non-functional, expected) |

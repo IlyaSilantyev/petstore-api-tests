@@ -85,6 +85,7 @@ def _error(dev_id: str, method: str, path: str, status: int, evidence: str = "")
 _M26_415: Final = "M2.6/415-text-plain-local.txt"
 _M26_DEV28: Final = "M2.6/DEV-28-createWith-malformed-local.txt"
 _M26_XML: Final = "M2.6/xml-responses-local.txt"
+_M45_UPLOAD: Final = "M4.5/uploadImage-zero-parts-local.txt"
 
 OVERRIDES: Final[tuple[Override, ...]] = (
     # Success responses the spec does not document (G1).
@@ -126,6 +127,11 @@ OVERRIDES: Final[tuple[Override, ...]] = (
     # M3.1b (P-02, for STO-12; approved by the owner at G3 on 2026-12-05): getInventory produces JSON only, so
     # Accept: application/xml -> 406 with an XML <apiResponse><type>unknown</type></apiResponse> body. DEV-09.
     _error("DEV-09", "GET", "/store/inventory", 406, _M26_XML),
+    # M4.5 (NEW-1 from the M4.1 contract stage; approved by the owner at G4 on 2026-12-06): a multipart body
+    # with zero parts -> 400 {"code":400,"type":"unknown","message":"org.jvnet.mimepull.MIMEParsingException:
+    # Missing start boundary"}. Malformed under RFC 2046, so a 400 is reasonable; the spec documents only 200.
+    # DEV-09.
+    _error("DEV-09", "POST", "/pet/{petId}/uploadImage", 400, _M45_UPLOAD),
 )
 
 

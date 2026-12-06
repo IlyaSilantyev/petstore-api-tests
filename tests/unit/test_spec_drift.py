@@ -67,6 +67,12 @@ def reorder(value: Any) -> Any:
     return value
 
 
+@pytest.fixture(autouse=True)
+def _no_url_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("PETSTORE_BASE_URL", raising=False)
+    monkeypatch.delenv("PETSTORE_SPEC_URL", raising=False)
+
+
 @pytest.fixture
 def openapi_dir(tmp_path: Path) -> Path:
     """A copy of ``openapi/`` with both specs and their checksum files."""
@@ -141,6 +147,31 @@ def test_default_url_is_the_env_spec_url(openapi_dir: Path, tmp_path: Path) -> N
     code, _ = run(openapi_dir, tmp_path, fetch)
     assert code == drift.EXIT_OK
     assert fetch.urls == ["http://localhost:8080/api/swagger.json"]  # type: ignore[attr-defined]
+
+
+def test_url_follows_petstore_base_url(
+    openapi_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """G4 item 5: `make drift` against a container on another port needs no SPEC_URL."""
+    monkeypatch.setenv("PETSTORE_BASE_URL", "http://localhost:18095/api")
+    fetch = serve(pinned())
+    code, _ = run(openapi_dir, tmp_path, fetch)
+    assert code == drift.EXIT_OK
+    assert fetch.urls == ["http://localhost:18095/api/swagger.json"]  # type: ignore[attr-defined]
+
+
+def test_petstore_spec_url_and_spec_url_argument_precedence(
+    openapi_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PETSTORE_BASE_URL", "http://localhost:18095/api")
+    monkeypatch.setenv("PETSTORE_SPEC_URL", "http://specs.test/swagger.json")
+    fetch = serve(pinned())
+    run(openapi_dir, tmp_path, fetch)
+    run(openapi_dir, tmp_path, fetch, "--spec-url", "http://cli.test/swagger.json")
+    assert fetch.urls == [  # type: ignore[attr-defined]
+        "http://specs.test/swagger.json",
+        "http://cli.test/swagger.json",
+    ]
 
 
 def test_key_order_only_is_not_drift(openapi_dir: Path, tmp_path: Path) -> None:

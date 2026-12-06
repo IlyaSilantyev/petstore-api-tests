@@ -67,9 +67,11 @@ export const options = {
       gracefulStop: '10s',
     },
   },
+  // Thresholds apply to the load phase only (G4, M4.5): setup() and teardown() requests (creates, deletes, the
+  // expected 404s) are tagged phase:setup / phase:teardown and are reported but never gated.
   thresholds: {
-    http_req_failed: ['rate==0'],
-    http_req_duration: ['p(95)<500'],
+    'http_req_failed{phase:load}': ['rate==0'],
+    'http_req_duration{phase:load}': ['p(95)<500'],
     // Not in NFR-02: guards against a vacuous pass when the load phase sent nothing.
     'http_reqs{phase:load}': ['count>0'],
   },
@@ -174,10 +176,10 @@ function thresholdLines(data) {
 
 export function handleSummary(data) {
   const m = data.metrics;
-  const dur = (m.http_req_duration || {}).values || {};
+  const dur = (m['http_req_duration{phase:load}'] || {}).values || {};
   const reqs = ((m.http_reqs || {}).values || {}).count || 0;
   const loadReqs = ((m['http_reqs{phase:load}'] || {}).values || {}).count || 0;
-  const failRate = ((m.http_req_failed || {}).values || {}).rate;
+  const failRate = ((m['http_req_failed{phase:load}'] || {}).values || {}).rate;
   const checks = (m.checks || {}).values || {};
   const runId = (data.setup_data && data.setup_data.runId) || RUN_ID;
   const allOk = Object.values(m).every((x) => Object.values(x.thresholds || {}).every((t) => t.ok));
@@ -190,11 +192,11 @@ export function handleSummary(data) {
     '| --- | --- |',
     `| Requests (all phases) | ${reqs} |`,
     `| Requests (load phase) | ${loadReqs} |`,
-    `| Error rate (\`http_req_failed\`) | ${fmt(typeof failRate === 'number' ? failRate * 100 : undefined, 3)} % |`,
+    `| Error rate, load phase (\`http_req_failed{phase:load}\`) | ${fmt(typeof failRate === 'number' ? failRate * 100 : undefined, 3)} % |`,
     `| Checks passed / failed | ${checks.passes ?? 'n/a'} / ${checks.fails ?? 'n/a'} |`,
-    `| p50 (ms) | ${fmt(dur.med)} |`,
-    `| p95 (ms) | ${fmt(dur['p(95)'])} |`,
-    `| max (ms) | ${fmt(dur.max)} |`,
+    `| p50, load phase (ms) | ${fmt(dur.med)} |`,
+    `| p95, load phase (ms) | ${fmt(dur['p(95)'])} |`,
+    `| max, load phase (ms) | ${fmt(dur.max)} |`,
     '',
     '| Threshold metric | Expression | Result |',
     '| --- | --- | --- |',

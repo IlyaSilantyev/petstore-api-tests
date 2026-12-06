@@ -35,7 +35,8 @@ TITLE: Final = "Response time of the smoke suite: p95 under 800 ms locally (soft
 ATTACHMENT_NAME: Final = "NFR-01 response times"
 THRESHOLD_MS: Final = 800.0
 PERCENTILE: Final = 95
-MIN_SAMPLES: Final = 20
+MIN_SAMPLES: Final = 10
+"""Fewer samples give no verdict (G4, M4.5: lowered from 20)."""
 SLOWEST_SHOWN: Final = 5
 LOCAL_ENV: Final = "local"
 SMOKE_MARKEXPR: Final = "smoke"

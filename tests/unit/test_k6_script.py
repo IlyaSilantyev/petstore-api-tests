@@ -39,8 +39,18 @@ def test_script_guard_allows_only_local_hosts(script: str) -> None:
 
 
 def test_script_thresholds_and_load_shape(script: str) -> None:
-    assert re.search(r"http_req_failed:\s*\['rate==0'\]", script)
-    assert re.search(r"http_req_duration:\s*\['p\(95\)<500'\]", script)
+    # G4 (M4.5): gated on the load phase only; setup/teardown requests are never gated.
+    assert re.search(r"'http_req_failed\{phase:load\}':\s*\['rate==0'\]", script)
+    assert re.search(r"'http_req_duration\{phase:load\}':\s*\['p\(95\)<500'\]", script)
+    assert re.search(r"'http_reqs\{phase:load\}':\s*\['count>0'\]", script)
+    thresholds = script.split("thresholds: {", 1)[1].split("\n  },", 1)[0]
+    gated = re.findall(r"^\s*'?([\w{}:]+)'?:\s*\[", thresholds, re.M)
+    assert sorted(gated) == [
+        "http_req_duration{phase:load}",
+        "http_req_failed{phase:load}",
+        "http_reqs{phase:load}",
+    ]
+    assert "tags: { phase: 'load' }" in script.split("const GET_PARAMS", 1)[1].split("\n", 1)[0]
     assert re.search(r"executor:\s*'constant-vus'", script)
     assert re.search(r"vus:\s*5,", script)
     assert re.search(r"duration:\s*'60s'", script)

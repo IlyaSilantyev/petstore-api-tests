@@ -10,9 +10,11 @@ from pydantic import ValidationError
 from petstore.config import (
     BASE_URL_ENV_VAR,
     CONFIG_DIR,
+    SPEC_URL_ENV_VAR,
     UnknownEnvironmentError,
     available_envs,
     load_settings,
+    spec_url_for,
 )
 
 pytestmark = pytest.mark.unit
@@ -21,6 +23,7 @@ pytestmark = pytest.mark.unit
 @pytest.fixture(autouse=True)
 def _no_override(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(BASE_URL_ENV_VAR, raising=False)
+    monkeypatch.delenv(SPEC_URL_ENV_VAR, raising=False)
 
 
 def test_repo_configs_load_with_defaults() -> None:
@@ -44,11 +47,40 @@ def test_config_dir_is_found_from_the_repo_root(monkeypatch: pytest.MonkeyPatch,
     assert load_settings("local").name == "local"
 
 
-def test_env_var_overrides_base_url(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_env_var_overrides_base_url_and_spec_url_follows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """G4 item 5: without PETSTORE_SPEC_URL, spec_url is derived from PETSTORE_BASE_URL."""
     monkeypatch.setenv(BASE_URL_ENV_VAR, "http://petstore:8080/api")
     settings = load_settings("local")
     assert settings.base_url == "http://petstore:8080/api"
+    assert settings.spec_url == "http://petstore:8080/api/swagger.json"
+
+
+def test_spec_url_from_the_file_without_overrides() -> None:
+    assert load_settings("local").spec_url == "http://localhost:8080/api/swagger.json"
+    assert load_settings("public").spec_url == "https://petstore.swagger.io/v2/swagger.json"
+
+
+def test_explicit_spec_url_override_wins(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(SPEC_URL_ENV_VAR, "http://specs.test/pinned.json")
+    assert load_settings("local").spec_url == "http://specs.test/pinned.json"
+    assert load_settings("local").base_url == "http://localhost:8080/api"
+    monkeypatch.setenv(BASE_URL_ENV_VAR, "http://localhost:18095/api")
+    settings = load_settings("local")
+    assert settings.base_url == "http://localhost:18095/api"
+    assert settings.spec_url == "http://specs.test/pinned.json"
+
+
+def test_empty_overrides_are_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(BASE_URL_ENV_VAR, "")
+    monkeypatch.setenv(SPEC_URL_ENV_VAR, "")
+    settings = load_settings("local")
+    assert settings.base_url == "http://localhost:8080/api"
     assert settings.spec_url == "http://localhost:8080/api/swagger.json"
+
+
+@pytest.mark.parametrize("base", ["http://h:1/api", "http://h:1/api/"])
+def test_spec_url_for_strips_a_trailing_slash(base: str) -> None:
+    assert spec_url_for(base) == "http://h:1/api/swagger.json"
 
 
 def test_unknown_env_lists_the_available_ones() -> None:
