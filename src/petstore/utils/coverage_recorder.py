@@ -2,11 +2,15 @@
 
 - :class:`CallRecord` is what :class:`petstore.client.base.BaseClient` hands to each response callback, once
   per operation call, on the final response. It carries parameter **names** grouped by location, never values.
-- :class:`CoverageRecorder` is such a callback. It adds the current pytest node ID and ``allure.id`` to every
-  record and writes them, one JSON object per line, to ``reports/coverage/raw-<worker>.jsonl`` at session end.
+- :class:`CoverageRecorder` is such a callback. It adds the current pytest node ID, ``allure.id`` and, for a
+  ``known_issue`` test, its DEV-ID (M4.3) to every record and appends them, one JSON object per line, to
+  ``reports/coverage/raw-<worker>.jsonl`` after **each test** (:meth:`CoverageRecorder.flush`, M4.3 F15: a
+  crashed worker loses at most the test it was running) and once more at session end.
   Calls made inside :meth:`CoverageRecorder.cleanup_phase` (the ``cleanup`` fixture's teardown) are tagged
   ``cleanup=True``, and calls inside :meth:`CoverageRecorder.setup_phase` (the factories, decision C6) are
   tagged ``setup=True``; the report leaves both out of every metric and shows only their counts.
+- Every record also carries ``attempts``: ``(status, elapsed ms)`` per attempt that got a response, retried
+  502/503/504 attempts included. :mod:`petstore.utils.nfr` reads them for NFR-01.
 - xdist: every worker that recorded something writes its own file (``raw-gw0.jsonl``, ...;
   ``raw-main.jsonl`` without xdist); a worker with no records writes nothing. Only the controller (or a
   non-xdist run) empties the directory at session start (:func:`reset_output_dir`); workers never delete
@@ -63,6 +67,9 @@ class CallRecord:
     form_data: tuple[str, ...] = ()
     body: tuple[str, ...] = ()
     """``("body",)`` when a raw body was sent (the spec names every body parameter ``body``)."""
+    attempts: tuple[tuple[int, float], ...] = ()
+    """``(status, elapsed_ms)`` of every attempt that got a response, in order (the last one is the final
+    response); elapsed is ``BaseClient``'s ``perf_counter`` time around ``send``, rounded to 0.1 ms."""
 
     @classmethod
     def build(
@@ -78,8 +85,10 @@ class CallRecord:
         content: bytes | None = None,
         data: Mapping[str, str] | None = None,
         files: Mapping[str, Any] | None = None,
+        attempts: Iterable[tuple[int, float]] = (),
     ) -> CallRecord:
-        """Build a record from the arguments of :meth:`BaseClient.request`, keeping only the names."""
+        """Build a record from the arguments of :meth:`BaseClient.request`, keeping only the names (and the
+        status and time of each attempt)."""
         return cls(
             method=method.upper(),
             path_template=path_template,
@@ -90,6 +99,7 @@ class CallRecord:
             header=_names(name for name in headers or {} if name.lower() not in NOT_SENT_HEADERS),
             form_data=_names([*(data or {}), *(files or {})]),
             body=("body",) if content is not None else (),
+            attempts=tuple((int(code), round(float(ms), 1)) for code, ms in attempts),
         )
 
     def params(self) -> dict[Location, tuple[str, ...]]:
@@ -115,10 +125,13 @@ class RecordedCall:
     """Made by the ``cleanup`` fixture's teardown (``CleanupRegistry``); excluded from all metrics."""
     setup: bool = False
     """Made by a factory (``pet_factory``, ...; decision C6); excluded from all metrics."""
+    known_issue: str | None = None
+    """The DEV-ID when the test is a ``known_issue`` test (M4.3); the coverage report files undocumented
+    responses seen only in such tests as "known issue (DEV-xx)", not "unexpected"."""
 
     def to_json(self) -> dict[str, Any]:
         """The raw-file object: ``method``, ``path``, ``operation_id``, ``status``, ``params``, the test,
-        the worker, ``cleanup`` and ``setup``."""
+        the worker, ``cleanup``, ``setup``, ``known_issue`` and ``attempts`` (``[[status, ms], ...]``)."""
         return {
             "method": self.call.method,
             "path": self.call.path_template,
@@ -130,12 +143,14 @@ class RecordedCall:
             "worker": self.worker,
             "cleanup": self.cleanup,
             "setup": self.setup,
+            "known_issue": self.known_issue,
+            "attempts": [[code, ms] for code, ms in self.call.attempts],
         }
 
     @classmethod
     def from_json(cls, data: Mapping[str, Any]) -> RecordedCall:
         """Parse one raw-file object (the inverse of :meth:`to_json`; ``cleanup`` and ``setup`` default to
-        ``False``)."""
+        ``False``, ``known_issue`` to ``None`` and ``attempts`` to none, as in files from before M4.3)."""
         params: Mapping[str, list[str]] = data.get("params") or {}
         call = CallRecord(
             method=str(data["method"]).upper(),
@@ -147,6 +162,7 @@ class RecordedCall:
             header=tuple(params.get("header", ())),
             form_data=tuple(params.get("formData", ())),
             body=tuple(params.get("body", ())),
+            attempts=tuple((int(code), float(ms)) for code, ms in data.get("attempts") or ()),
         )
         return cls(
             call,
@@ -155,6 +171,7 @@ class RecordedCall:
             data.get("allure_id"),
             bool(data.get("cleanup", False)),
             bool(data.get("setup", False)),
+            data.get("known_issue"),
         )
 
 
@@ -164,7 +181,7 @@ class CoverageRecorder:
 
     Register it on the client (``api.response_callbacks.append(recorder)``), set the test with
     :meth:`start_test` / :meth:`end_test`, wrap teardown deletes in :meth:`cleanup_phase` and factory calls in
-    :meth:`setup_phase`, and call :meth:`write` at session end.
+    :meth:`setup_phase`, and call :meth:`flush` after each test and at session end.
     """
 
     worker: str = "main"
@@ -175,10 +192,22 @@ class CoverageRecorder:
     """``True`` inside :meth:`cleanup_phase`: new records are tagged ``cleanup``."""
     in_setup: bool = False
     """``True`` inside :meth:`setup_phase`: new records are tagged ``setup``."""
+    known_issue: str | None = None
+    """The current test's DEV-ID when it is a ``known_issue`` test."""
+    written: int = 0
+    """How many of :attr:`records` are already in the file (:meth:`flush` appends the rest)."""
 
     def __call__(self, call: CallRecord) -> None:
         self.records.append(
-            RecordedCall(call, self.worker, self.node_id, self.allure_id, self.in_cleanup, self.in_setup)
+            RecordedCall(
+                call,
+                self.worker,
+                self.node_id,
+                self.allure_id,
+                self.in_cleanup,
+                self.in_setup,
+                self.known_issue,
+            )
         )
 
     @contextmanager
@@ -199,13 +228,14 @@ class CoverageRecorder:
         finally:
             self.in_cleanup = previous
 
-    def start_test(self, node_id: str, allure_id: str | None = None) -> None:
-        """Attribute the next calls (including fixture setup and cleanup) to this test."""
-        self.node_id, self.allure_id = node_id, allure_id
+    def start_test(self, node_id: str, allure_id: str | None = None, known_issue: str | None = None) -> None:
+        """Attribute the next calls (including fixture setup and cleanup) to this test; ``known_issue`` is
+        its DEV-ID when it is a ``known_issue`` test."""
+        self.node_id, self.allure_id, self.known_issue = node_id, allure_id, known_issue
 
     def end_test(self) -> None:
         """Calls outside a test (session fixtures) are recorded without a node ID."""
-        self.node_id = self.allure_id = None
+        self.node_id = self.allure_id = self.known_issue = None
         self.in_cleanup = self.in_setup = False
 
     @property
@@ -213,17 +243,30 @@ class CoverageRecorder:
         """This worker's file name inside the output directory."""
         return Path(f"{RAW_PREFIX}{self.worker}{RAW_SUFFIX}")
 
-    def write(self, directory: Path | None = None) -> Path | None:
-        """Write ``raw-<worker>.jsonl`` into ``directory`` (default :func:`output_dir`), one object per line,
-        and return its path. Without records nothing is written (``None``). Never deletes other files."""
+    def flush(self, directory: Path | None = None) -> Path | None:
+        """Write the records not yet written to ``raw-<worker>.jsonl`` in ``directory`` (default
+        :func:`output_dir`), one object per line, and return the file's path (M4.3 F15).
+
+        The first write of a recorder replaces the file; later ones append, so calling this after every test
+        keeps the file current and a crashed worker loses at most one test. Until the recorder has a record
+        nothing is written (``None``) and an existing file is left alone. Never deletes other files."""
         if not self.records:
             return None
         directory = output_dir() if directory is None else directory
-        directory.mkdir(parents=True, exist_ok=True)
         target = directory / self.path
-        lines = "".join(json.dumps(record.to_json(), sort_keys=True) + "\n" for record in self.records)
-        target.write_text(lines, encoding="utf-8")
+        pending = self.records[self.written :]
+        if not pending and self.written:
+            return target
+        directory.mkdir(parents=True, exist_ok=True)
+        lines = "".join(json.dumps(record.to_json(), sort_keys=True) + "\n" for record in pending)
+        with target.open("a" if self.written else "w", encoding="utf-8") as handle:
+            handle.write(lines)
+        self.written = len(self.records)
         return target
+
+    def write(self, directory: Path | None = None) -> Path | None:
+        """Alias of :meth:`flush` (session end)."""
+        return self.flush(directory)
 
 
 def worker_id(config: object) -> str:
@@ -276,6 +319,16 @@ def allure_id_of(item: object) -> str | None:
         if mark.kwargs.get("label_type") == "as_id" and mark.args:
             return str(mark.args[0])
     return None
+
+
+def known_issue_of(item: object) -> str | None:
+    """The DEV-ID of the closest ``known_issue`` marker on a pytest item (``known_issue("DEV-15")`` and its
+    ``pytest.param(..., marks=...)`` form), or ``None``."""
+    get_closest_marker = getattr(item, "get_closest_marker", None)
+    if get_closest_marker is None:
+        return None
+    mark = get_closest_marker("known_issue")
+    return str(mark.args[0]) if mark is not None and mark.args else None
 
 
 def read_raw_files(directory: Path) -> tuple[list[Path], list[RecordedCall]]:

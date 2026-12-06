@@ -13,7 +13,9 @@ are left out of every metric; the report only shows how many there were.
   :data:`UNREACHABLE` DEV-26 pairs) is shown as information only and never gated.
 - **Undocumented responses:** observed (operation, status) pairs that the operation does not document, neither
   explicitly nor through ``default`` (a status on an operation with ``default`` covers ``default`` and is not
-  listed here): "accepted (DEV-xx)" when a row in :mod:`petstore.utils.schema_overrides` covers it,
+  listed here): "accepted (DEV-xx)" when a row in :mod:`petstore.utils.schema_overrides` covers it;
+  otherwise "known issue (DEV-xx)" when every call that got it was made by a ``known_issue`` test (the
+  recorder stores the test's DEV-ID, M4.3; e.g. the DEV-16 500s, which by design have no override row);
   "unexpected" otherwise.
 - **Parameters:** per operation, the spec's parameters (by location and name) against the names sent. A
   header of an ``apiKey`` security scheme the operation uses (``api_key`` on ``getPetById`` /
@@ -178,11 +180,25 @@ class UndocumentedRow:
     calls: int
     hits: tuple[str, ...]
     dev_id: str | None
-    """The override row's DEV-ID (accepted), or ``None`` (unexpected)."""
+    """The override row's DEV-ID (accepted), or ``None``."""
+    known_issues: tuple[str, ...] = ()
+    """Without an override: the DEV-IDs of the ``known_issue`` tests that got it, when **every** call did
+    (known issue); empty otherwise."""
+
+    @property
+    def category(self) -> str:
+        """``accepted``, ``known_issue`` or ``unexpected``."""
+        if self.dev_id:
+            return "accepted"
+        return "known_issue" if self.known_issues else "unexpected"
 
     @property
     def verdict(self) -> str:
-        return f"accepted ({self.dev_id})" if self.dev_id else "unexpected"
+        if self.dev_id:
+            return f"accepted ({self.dev_id})"
+        if self.known_issues:
+            return f"known issue ({', '.join(self.known_issues)})"
+        return "unexpected"
 
 
 @dataclass(frozen=True, slots=True)
@@ -355,8 +371,19 @@ class CoverageReport:
         return sum(row.dev_id is not None for row in self.undocumented)
 
     @property
+    def known_issue_count(self) -> int:
+        return sum(row.category == "known_issue" for row in self.undocumented)
+
+    @property
     def unexpected_count(self) -> int:
-        return sum(row.dev_id is None for row in self.undocumented)
+        return sum(row.category == "unexpected" for row in self.undocumented)
+
+    @property
+    def undocumented_text(self) -> str:
+        return (
+            f"{self.accepted_count} accepted, {self.known_issue_count} known issue, "
+            f"{self.unexpected_count} unexpected"
+        )
 
     @property
     def operations_gate(self) -> GateLine:
@@ -414,7 +441,11 @@ class CoverageReport:
                     "gated": False,
                 },
                 "parameters": _metric(self.parameters_covered, self.parameters_total),
-                "undocumented": {"accepted": self.accepted_count, "unexpected": self.unexpected_count},
+                "undocumented": {
+                    "accepted": self.accepted_count,
+                    "known_issue": self.known_issue_count,
+                    "unexpected": self.unexpected_count,
+                },
                 "gates": {
                     "operations": self.operations_gate.to_json(),
                     "responses": self.responses_gate.to_json(),
@@ -446,7 +477,9 @@ class CoverageReport:
                     "calls": row.calls,
                     "hits": list(row.hits),
                     "verdict": row.verdict,
+                    "category": row.category,
                     "dev_id": row.dev_id,
+                    "known_issues": list(row.known_issues),
                 }
                 for row in self.undocumented
             ],
@@ -537,6 +570,11 @@ def build_report(
         for status, hits in by_status.items():
             override = find_override(method, path, status) if op_or_none else None
             operation_id = op_or_none.operation_id if op_or_none else hits[0].call.operation_id
+            known = (
+                tuple(sorted({h.known_issue for h in hits if h.known_issue}))
+                if all(h.known_issue for h in hits)
+                else ()
+            )
             undocumented.append(
                 UndocumentedRow(
                     method,
@@ -546,6 +584,7 @@ def build_report(
                     len(hits),
                     _hits(hits),
                     override.dev_id if override else None,
+                    known,
                 )
             )
     order = {op.key: index for index, op in enumerate(operations)}
@@ -585,6 +624,7 @@ tr.uncovered td { background: #ffebe9; }
 tr.uncovered td.state { font-weight: bold; color: #a40e26; }
 tr.unreachable td { background: #f6f8fa; color: #57606a; }
 tr.unexpected td { background: #fff8c5; }
+tr.known_issue td { background: #ddf4ff; }
 .pass { color: #116329; font-weight: bold; } .fail { color: #a40e26; font-weight: bold; }
 .below { color: #9a6700; font-weight: bold; } .info { color: #57606a; }
 .miss { color: #a40e26; font-weight: bold; } .seen { color: #116329; }
@@ -676,7 +716,7 @@ def render_html(report: CoverageReport) -> str:
         _row(
             [
                 _td("Undocumented responses observed"),
-                _td(_e(f"{report.accepted_count} accepted, {report.unexpected_count} unexpected")),
+                _td(_e(report.undocumented_text)),
                 _td("information only"),
                 dash,
                 dash,
@@ -718,7 +758,7 @@ def render_html(report: CoverageReport) -> str:
                 _td(_e(u.calls)),
                 _td(_hits_cell(u.hits)),
             ],
-            "covered" if u.dev_id else "unexpected",
+            {"accepted": "covered"}.get(u.category, u.category),
         )
         for u in report.undocumented
     ]
@@ -780,7 +820,8 @@ def render_html(report: CoverageReport) -> str:
             "<h2>Undocumented responses observed</h2>",
             "<p>Statuses the operation does not document (no explicit status and no <code>default</code>; "
             "on an operation with <code>default</code> they cover <code>default</code> instead): "
-            "<em>accepted (DEV-xx)</em> when a row in <code>schema_overrides.py</code> covers it, otherwise "
+            "<em>accepted (DEV-xx)</em> when a row in <code>schema_overrides.py</code> covers it; otherwise "
+            "<em>known issue (DEV-xx)</em> when only <code>known_issue</code> tests got it; otherwise "
             "<em>unexpected</em>.</p>",
             _table(
                 ["Method", "Path", "Operation", "Status", "Verdict", "Calls", "Scenarios / node IDs"],
@@ -824,8 +865,7 @@ def render_summary(report: CoverageReport) -> str:
         "no (never gated) |",
         f"| Spec parameters sent | {_ratio(report.parameters_covered, report.parameters_total)} | "
         "information only | - | - |",
-        f"| Undocumented responses | {report.accepted_count} accepted, "
-        f"{report.unexpected_count} unexpected | information only | - | - |",
+        f"| Undocumented responses | {report.undocumented_text} | information only | - | - |",
         "",
         _GATE_NOTE,
         "",
@@ -839,7 +879,14 @@ def render_summary(report: CoverageReport) -> str:
             "Uncovered documented responses: "
             + ", ".join(f"`{r.method} {r.path} {r.status}`" for r in uncovered),
         ]
-    unexpected = [u for u in report.undocumented if u.dev_id is None]
+    known = [u for u in report.undocumented if u.category == "known_issue"]
+    if known:
+        lines += [
+            "",
+            "Known-issue undocumented responses: "
+            + ", ".join(f"`{u.method} {u.path} {u.status}` ({', '.join(u.known_issues)})" for u in known),
+        ]
+    unexpected = [u for u in report.undocumented if u.category == "unexpected"]
     if unexpected:
         lines += [
             "",

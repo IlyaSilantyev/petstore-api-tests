@@ -14,7 +14,8 @@
   and OPTIONS raises :class:`~petstore.errors.ReadOnlyEnvironmentError` before anything is sent.
 - One masked Allure attachment per request/response pair (see :mod:`petstore.utils.attachments`).
 - :attr:`BaseClient.response_callbacks`: called with one :class:`~petstore.utils.coverage_recorder.CallRecord`
-  per operation call (the M2.4 coverage recorder); parameter names only, never values.
+  per operation call (the M2.4 coverage recorder); parameter names only, never values. The record carries
+  the status and elapsed time of every attempt that got a response (``CallRecord.attempts``, M4.3 NFR-01).
 """
 
 from __future__ import annotations
@@ -62,7 +63,7 @@ def is_retryable_error(method: str, error: httpx.TransportError) -> bool:
 ResponseCallback = Callable[[CallRecord], None]
 """Called after each operation's final response with its :class:`CallRecord` (method, path template,
 operationId, final status and the parameter names sent by location). Not called when a connection error is
-raised, and not for retried 502/503/504 attempts."""
+raised, and not for retried 502/503/504 attempts; their status and time are in ``CallRecord.attempts``."""
 
 JsonBody = BaseModel | Mapping[str, Any] | Sequence[Any] | str | bytes
 """A JSON request body: a model or plain data (serialised to JSON), or ``str``/``bytes`` sent as-is."""
@@ -159,7 +160,8 @@ class BaseClient:
             method, path, params=tuple(params or ()), headers=headers, content=content, data=data, files=files
         )
         request.read()  # buffer the body so it can be attached and re-sent on retry
-        response = self._send(request, path_template)
+        attempts: list[tuple[int, float]] = []
+        response = self._send(request, path_template, attempts)
         if self.response_callbacks:
             record = CallRecord.build(
                 method,
@@ -172,12 +174,17 @@ class BaseClient:
                 content=content,
                 data=data,
                 files=files,
+                attempts=attempts,
             )
             for callback in self.response_callbacks:
                 callback(record)
         return Result(response, adapter=adapter, operation_id=operation_id, path_template=path_template)
 
-    def _send(self, request: httpx.Request, path_template: str) -> httpx.Response:
+    def _send(
+        self, request: httpx.Request, path_template: str, attempts: list[tuple[int, float]] | None = None
+    ) -> httpx.Response:
+        """Send with retries. Appends ``(status, elapsed_ms)`` to ``attempts`` for every attempt that got a
+        response (transport errors have no status and are not appended)."""
         max_attempts = self.max_retries + 1
         for attempt in range(1, max_attempts + 1):
             started = time.perf_counter()
@@ -189,7 +196,9 @@ class BaseClient:
                     raise
                 self._log_retry(request, type(error).__name__, attempt, max_attempts)
                 continue
-            self._record(request, response, started, attempt, max_attempts, path_template, None)
+            elapsed_ms = self._record(request, response, started, attempt, max_attempts, path_template, None)
+            if attempts is not None:
+                attempts.append((response.status_code, elapsed_ms))
             if response.status_code in RETRY_STATUSES and attempt < max_attempts:
                 self._log_retry(request, str(response.status_code), attempt, max_attempts)
                 response.close()
@@ -206,7 +215,8 @@ class BaseClient:
         max_attempts: int,
         path_template: str,
         error: BaseException | None,
-    ) -> None:
+    ) -> float:
+        """Log and attach one attempt; return its elapsed time in ms (``perf_counter`` around ``send``)."""
         elapsed_ms = (time.perf_counter() - started) * 1000
         outcome = str(response.status_code) if response is not None else type(error).__name__
         logger.info("%s %s -> %s (%.0f ms)", request.method, mask_url(request.url), outcome, elapsed_ms)
@@ -217,6 +227,7 @@ class BaseClient:
             request, response, elapsed_ms=elapsed_ms, attempt=attempt, max_attempts=max_attempts, error=error
         )
         attach_text(body, name)
+        return elapsed_ms
 
     @staticmethod
     def _log_retry(request: httpx.Request, reason: str, attempt: int, max_attempts: int) -> None:
