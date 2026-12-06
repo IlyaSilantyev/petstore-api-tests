@@ -321,7 +321,9 @@ Counts: 28 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the o
   → 404 (GET with error body, DELETE empty)   - Actual (public): not probed
 - Evidence: docs/evidence/M1.4/USR-400-probes-local.txt
 - Class: spec defect (documented response with no reachable trigger; any string is a valid username)
-- Test impact: NEW-USR-1 and NEW-USR-3 were dropped at G1; the two 400 rows stay GAP with this reference
+- Test impact: the two 400 rows stay GAP with this reference (NEW-USR-1/3 were dropped at G1). Since G3 (P-01) the
+  404 the server returns is asserted as passing rows with `deviation_link("DEV-26")`: USR-07 T2 and USR-10
+  `whitespace-only`
 - Ticket: [#29](https://github.com/IlyaSilantyev/petstore-api-tests/issues/29)        - Review date: 2027-03-03
 
 ### DEV-27: Collection reads return 500 while pets are written concurrently
@@ -343,6 +345,9 @@ Counts: 28 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the o
 - Test impact: suites run against `local` with one xdist worker (`WORKERS ?= 1` in the Makefile) until the server is
   fixed or each worker gets its own container; tests stay parallel-safe. Not known_issue (the failure is
   intermittent, so a strict xfail would XPASS on most runs). No retry on 500 (rule 4)
+- Note (M3 review, 2026-12-06): with `-n 4` against one container, PET-01 `no-id` (POST /pet without an `id`, so the
+  server generates a small sequential one) got 500 in 2 of 6 runs. Check id-less creates first when WORKERS > 1 is
+  revisited; tests must not assume server-generated ids are unique across workers
 - Ticket: [#35](https://github.com/IlyaSilantyev/petstore-api-tests/issues/35)        - Review date: 2027-03-04
 
 ### DEV-28: createWithArray and createWithList return 500 on malformed JSON

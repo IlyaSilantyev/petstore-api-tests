@@ -12,12 +12,11 @@ import pytest
 
 from petstore.client import PetstoreClient
 from petstore.data import UserFactory, new_username
+from petstore.data.constants import K
 from petstore.utils.known_issues import deviation_link, known_issue
 from petstore.utils.schema import is_rfc3339_date_time
 
 pytestmark = [allure.feature("User")]
-
-INT32_MAX = 2**31 - 1
 
 
 @allure.id("USR-11")
@@ -34,7 +33,7 @@ def test_login_flow_and_headers(api: PetstoreClient, user_factory: UserFactory) 
 
     assert result.status == 200, result
     assert "X-Rate-Limit" in result.headers, result.headers
-    assert 0 < int(result.headers["X-Rate-Limit"]) <= INT32_MAX
+    assert 0 < int(result.headers["X-Rate-Limit"]) <= K.INT32_MAX
     expires_after = result.headers.get("X-Expires-After")
     assert isinstance(expires_after, str), result.headers
     assert expires_after, result.headers

@@ -2,10 +2,10 @@
 
 import allure
 import pytest
-from pet_constants import K
 
 from petstore.client import PetstoreClient
 from petstore.data import CleanupRegistry, PetFactory, new_id
+from petstore.data.constants import K
 from petstore.utils.known_issues import known_issue
 from petstore.utils.schema import validate_instance
 

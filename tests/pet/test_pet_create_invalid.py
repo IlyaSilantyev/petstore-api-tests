@@ -6,10 +6,10 @@ from typing import Any
 
 import allure
 import pytest
-from pet_constants import K
 
 from petstore.client import JSON, PetstoreClient
 from petstore.data import CleanupRegistry, build_pet, new_id
+from petstore.data.constants import K
 from petstore.utils.known_issues import deviation_link, known_issue
 
 pytestmark = [allure.feature("Pet")]
