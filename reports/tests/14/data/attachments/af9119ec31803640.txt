@@ -1,0 +1,20 @@
+GET http://localhost:8080/api/pet/1937132035557888171  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/xml
+api_key: ***
+
+(empty body)
+
+<- 200 OK  (17 ms)
+date: Sun, 06 Dec 2026 22:13:19 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/xml
+content-length: 380
+server: Jetty(9.4.58.v20250814)
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Pet><category><id>1715148213046647247</id><name>surface</name></category><id>1937132035557888171</id><name>qa_aa021a95_diana</name><photoUrls><photoUrl>https://placekittens.com/719/819</photoUrl></photoUrls><status>available</status><tags><tag><id>4701244185959663349</id><name>qa_aa021a95_3c34e660</name></tag></tags></Pet>

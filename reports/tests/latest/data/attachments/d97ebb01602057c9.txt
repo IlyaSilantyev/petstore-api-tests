@@ -1,0 +1,55 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 255
+
+{
+  "id": 7623804908940630578,
+  "category": {
+    "id": 2110739879009156241,
+    "name": "quality"
+  },
+  "name": "qa_aa021a95_ryan",
+  "photoUrls": [
+    "https://placekittens.com/492/318"
+  ],
+  "tags": [
+    {
+      "id": 1236631744994353251,
+      "name": "qa_aa021a95_0048f829"
+    }
+  ],
+  "status": "sold"
+}
+
+<- 200 OK  (1 ms)
+date: Sun, 06 Dec 2026 22:13:20 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 7623804908940630578,
+  "category": {
+    "id": 2110739879009156241,
+    "name": "quality"
+  },
+  "name": "qa_aa021a95_ryan",
+  "photoUrls": [
+    "https://placekittens.com/492/318"
+  ],
+  "tags": [
+    {
+      "id": 1236631744994353251,
+      "name": "qa_aa021a95_0048f829"
+    }
+  ],
+  "status": "sold"
+}
