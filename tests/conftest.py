@@ -15,9 +15,19 @@
   ``read_only`` environment (``public``) the ``writes`` items are skipped; on any environment but ``local``
   the ``local_only`` items are skipped (M3.1b, Q-02).
 - Rule (C5): any fixture teardown that calls the API runs inside ``coverage_recorder.cleanup_phase()``.
+- Coverage follow-ups (M4.3): each call also records the test's DEV-ID when it is a ``known_issue`` test, and
+  the recorder appends to its raw file after **every** test (F15), not only at session end.
+- Allure (M4.3, :mod:`petstore.utils.allure_report`, :mod:`petstore.utils.allure_labels`): with
+  ``--alluredir``, the controller copies ``config/allure-categories.json`` as ``categories.json`` and writes
+  ``environment.properties`` at session start; every suite item gets ``severity`` (catalogue priority) and
+  suite-marker ``tag`` labels at collection (an ID missing from the catalogue fails the collection); a strict
+  XPASS gets a status message so the "deviation fixed?" category can match it.
+- NFR-01 (M4.3, :mod:`petstore.utils.nfr`): after a ``-m smoke`` run the controller computes p95 from the
+  coverage raw files, writes ``reports/nfr/nfr-01.json``, adds an Allure session result and prints the
+  verdict in the terminal summary. Soft: it never changes the exit code.
 """
 
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -27,14 +37,30 @@ from petstore.client import PetstoreClient
 from petstore.config import Settings, available_envs, load_settings
 from petstore.data import CleanupRegistry, OrderFactory, PetFactory, ResourceFactory, UserFactory
 from petstore.data import run_id as current_run_id
+from petstore.utils import nfr
+from petstore.utils.allure_labels import UnknownScenarioError, apply_labels, severity_of
+from petstore.utils.allure_report import (
+    copy_categories,
+    describe_strict_xpass,
+    environment_properties,
+    write_environment,
+    write_session_result,
+)
 from petstore.utils.collection_rules import collection_report, skip_local_only, skip_writes
 from petstore.utils.coverage_recorder import (
     CoverageRecorder,
     allure_id_of,
+    is_worker,
+    known_issue_of,
+    output_dir,
+    read_raw_files,
     recording_enabled,
     reset_output_dir,
     worker_id,
 )
+from petstore.utils.spec import spec
+
+NFR_REPORT_KEY = pytest.StashKey[nfr.NfrReport]()
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -51,6 +77,10 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     report = collection_report(suite_items)
     if report:
         raise pytest.UsageError(f"CLAUDE.md rule 3 / decision C8 violations:\n{report}")
+    try:
+        apply_labels(suite_items)
+    except UnknownScenarioError as error:
+        raise pytest.UsageError(f"Allure severity labels (M4.3): {error}") from error
     settings = load_settings(config.getoption("--env"))
     if settings.read_only:
         skip_writes(suite_items, settings.name)
@@ -58,18 +88,85 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
 
 def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: pytest.Config) -> None:
-    """Print the pytest-randomly seed even under ``-q`` (decision C1), so a failing order can be replayed."""
+    """Print the pytest-randomly seed even under ``-q`` (decision C1), so a failing order can be replayed;
+    print the NFR-01 report after a smoke run (a yellow warning on a breach; soft)."""
     seed = getattr(config.option, "randomly_seed", None)
     if isinstance(seed, int):
         terminalreporter.write_line(
             f"test order: pytest-randomly seed {seed} (replay with --randomly-seed={seed})"
         )
+    report = config.stash.get(NFR_REPORT_KEY, None)
+    if report is not None:
+        breach = report.verdict == nfr.BREACH
+        title = f"{nfr.NFR_ID} response times" + (" WARNING (soft, the run is not failed)" if breach else "")
+        terminalreporter.write_sep("-", title, yellow=breach)
+        for line in report.render_text().splitlines():
+            terminalreporter.write_line(line, yellow=breach)
+
+
+def _alluredir(config: pytest.Config) -> Path | None:
+    value = getattr(config.option, "allure_report_dir", None)
+    return Path(value) if value else None
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
-    """On the controller (or without xdist) remove the previous coverage files; workers never delete."""
+    """On the controller (or without xdist): remove the previous coverage files (workers never delete) and,
+    with ``--alluredir``, write ``categories.json`` and ``environment.properties``."""
+    config = session.config
     if recording_enabled():
-        reset_output_dir(session.config)
+        reset_output_dir(config)
+    results = _alluredir(config)
+    if results is None or is_worker(config):
+        return
+    copy_categories(results)
+    settings = load_settings(config.getoption("--env"))
+    write_environment(
+        results,
+        environment_properties(
+            env=settings.name,
+            base_url=settings.base_url,
+            spec_version=str(spec().get("info", {}).get("version", "unknown")),
+            run_id=current_run_id(),
+            seed=getattr(config.option, "randomly_seed", None),
+            workers=getattr(config.option, "numprocesses", None),
+        ),
+    )
+
+
+@pytest.hookimpl(hookwrapper=True, tryfirst=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) -> Generator[None]:
+    """Outermost wrapper, so it runs after allure-pytest's: give a strict XPASS its status message."""
+    outcome = yield
+    describe_strict_xpass(item, outcome.get_result())
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    """NFR-01 on the controller after a ``-m smoke`` run: merge every worker's samples (coverage raw files),
+    write the report and the Allure session result; never changes the exit status (soft)."""
+    config = session.config
+    if is_worker(config) or not recording_enabled() or not nfr.is_smoke_run(config.option.markexpr):
+        return
+    settings = load_settings(config.getoption("--env"))
+    report = nfr.build_report(read_raw_files(output_dir())[1], settings.name, current_run_id())
+    nfr.write_report(report)
+    config.stash[NFR_REPORT_KEY] = report
+    results = _alluredir(config)
+    if results is not None:
+        write_session_result(
+            results,
+            report_id=nfr.NFR_ID,
+            name=f"{nfr.NFR_ID}: {nfr.TITLE} (session report)",
+            status=report.allure_status,
+            message=report.message,
+            attachment_name=nfr.ATTACHMENT_NAME,
+            attachment=report.render_text(),
+            labels=[
+                ("severity", severity_of(nfr.NFR_ID)),
+                ("tag", "smoke"),
+                ("tag", "nfr"),
+                ("suite", "session reports"),
+            ],
+        )
 
 
 @pytest.fixture(scope="session")
@@ -87,8 +184,8 @@ def run_id() -> str:
 
 @pytest.fixture(scope="session")
 def coverage_recorder(pytestconfig: pytest.Config) -> Iterator[CoverageRecorder | None]:
-    """This worker's recorder (``None`` if ``PETSTORE_COVERAGE=0``); writes its raw file at session end
-    (nothing when it recorded no calls)."""
+    """This worker's recorder (``None`` if ``PETSTORE_COVERAGE=0``); appends to its raw file after each test
+    and at session end (nothing when it recorded no calls)."""
     if not recording_enabled():
         yield None
         return
@@ -101,13 +198,16 @@ def coverage_recorder(pytestconfig: pytest.Config) -> Iterator[CoverageRecorder 
 def _coverage_test_context(
     request: pytest.FixtureRequest, coverage_recorder: CoverageRecorder | None
 ) -> Iterator[None]:
-    """Attribute every call of this test (fixture setup and cleanup too) to its node ID and ``allure.id``."""
+    """Attribute every call of this test (fixture setup and cleanup too) to its node ID, ``allure.id`` and
+    ``known_issue`` DEV-ID; append the test's records to the raw file afterwards (F15)."""
     if coverage_recorder is None:
         yield
         return
-    coverage_recorder.start_test(request.node.nodeid, allure_id_of(request.node))
+    node = request.node
+    coverage_recorder.start_test(node.nodeid, allure_id_of(node), known_issue_of(node))
     yield
     coverage_recorder.end_test()
+    coverage_recorder.flush()
 
 
 @pytest.fixture(scope="session")

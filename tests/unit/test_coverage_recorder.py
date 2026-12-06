@@ -163,7 +163,12 @@ def test_recorder_attributes_calls_to_the_current_test(tmp_path: Path, sut: Mock
     assert path == tmp_path / "raw-gw1.jsonl"
     lines = path.read_text().splitlines()
     assert len(lines) == 3
-    assert json.loads(lines[1]) == {
+    line = json.loads(lines[1])
+    attempts = line.pop("attempts")  # M4.3: (status, ms) per attempt; the time varies
+    assert [status for status, _ in attempts] == [404]
+    assert all(isinstance(ms, float) and ms >= 0 for _, ms in attempts)
+    assert line == {
+        "known_issue": None,
         "method": "GET",
         "path": "/pet/{petId}",
         "operation_id": "getPetById",
@@ -205,6 +210,74 @@ def test_a_recorder_without_records_writes_nothing(tmp_path: Path) -> None:
     (tmp_path / "raw-gw1.jsonl").write_text("old")
     assert CoverageRecorder(worker="gw1").write(tmp_path) is None
     assert (tmp_path / "raw-gw1.jsonl").read_text() == "old"  # an existing file is left alone
+
+
+# M4.3: per-test flush (F15), the test's DEV-ID, per-attempt timing
+
+
+def test_flush_appends_only_new_records_and_first_flush_replaces(tmp_path: Path) -> None:
+    (tmp_path / "raw-gw0.jsonl").write_text('{"stale": true}\n')
+    recorder = CoverageRecorder(worker="gw0")
+    assert recorder.flush(tmp_path) is None  # nothing yet: the old file is left alone
+    assert (tmp_path / "raw-gw0.jsonl").read_text() == '{"stale": true}\n'
+    recorder.start_test("t.py::test_a", "PET-01")
+    recorder(CallRecord("GET", "/store/inventory", "getInventory", 200))
+    recorder.end_test()
+    path = recorder.flush(tmp_path)
+    assert path is not None
+    assert len(path.read_text().splitlines()) == 1  # the stale line is gone
+    assert recorder.flush(tmp_path) == path  # nothing new: unchanged
+    assert len(path.read_text().splitlines()) == 1
+    recorder.start_test("t.py::test_b", "PET-02")
+    recorder(CallRecord("GET", "/pet/{petId}", "getPetById", 404))
+    recorder.end_test()
+    recorder.write(tmp_path)
+    assert [r.node_id for r in read_raw_files(tmp_path)[1]] == ["t.py::test_a", "t.py::test_b"]
+    assert read_raw_files(tmp_path)[1] == recorder.records
+
+
+def test_known_issue_dev_id_is_recorded_and_reset() -> None:
+    recorder = CoverageRecorder(worker="gw0")
+    recorder.start_test("t.py::test_ki", "PET-08", "DEV-16")
+    recorder(CallRecord("PUT", "/pet", "updatePet", 500))
+    recorder.end_test()
+    recorder(CallRecord("GET", "/store/inventory", "getInventory", 200))
+    assert [r.known_issue for r in recorder.records] == ["DEV-16", None]
+    line = recorder.records[0].to_json()
+    assert line["known_issue"] == "DEV-16"
+    assert RecordedCall.from_json(line) == recorder.records[0]
+    old = {"method": "GET", "path": "/x", "status": 200}  # a line from before M4.3
+    assert RecordedCall.from_json(old).known_issue is None
+    assert RecordedCall.from_json(old).call.attempts == ()
+
+
+def test_known_issue_of_reads_the_marker() -> None:
+    from petstore.utils.coverage_recorder import known_issue_of
+
+    marked = SimpleNamespace(get_closest_marker=lambda name: pytest.mark.known_issue("DEV-15").mark)
+    unmarked = SimpleNamespace(get_closest_marker=lambda name: None)
+    assert known_issue_of(marked) == "DEV-15"
+    assert known_issue_of(unmarked) is None
+    assert known_issue_of(object()) is None
+
+
+def test_every_attempt_is_timed_retries_included(api: PetstoreClient, sut: MockSut) -> None:
+    seen: list[CallRecord] = []
+    api.response_callbacks.append(seen.append)
+    sut.script = [httpx.Response(503), httpx.Response(502), httpx.Response(200, json={})]
+    api.store.get_inventory()
+    assert [status for status, _ in seen[0].attempts] == [503, 502, 200]
+    assert all(ms >= 0 for _, ms in seen[0].attempts)
+    sut.script = [httpx.ConnectError("down"), httpx.Response(404)]
+    api.pet.get_pet_by_id(1)
+    assert [status for status, _ in seen[1].attempts] == [404]  # a transport error has no status
+
+
+def test_call_record_build_rounds_attempt_times() -> None:
+    record = CallRecord.build(
+        "get", "/store/inventory", operation_id="getInventory", status=200, attempts=[(200, 12.3456)]
+    )
+    assert record.attempts == ((200, 12.3),)
 
 
 # Cleanup tagging
@@ -508,3 +581,56 @@ def test_wired_session_without_calls_writes_no_file(
     )
     pytester.runpytest_subprocess("-p", "no:cacheprovider", "-n", "2").assert_outcomes(passed=1)
     assert list(out.iterdir()) == []  # the controller created the directory; no worker wrote a file
+
+
+def test_wired_per_test_flush_survives_a_worker_crash_and_records_the_dev_id(
+    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M4.3 F15: the records of every finished test are on disk before the next test runs, so a worker that
+    dies loses at most the test it was running. Known-issue tests record their DEV-ID."""
+    monkeypatch.delenv("PETSTORE_COVERAGE", raising=False)
+    out = pytester.path / "cov"
+    monkeypatch.setenv("PETSTORE_COVERAGE_DIR", str(out))
+    pytester.makeconftest(ROOT_CONFTEST.read_text())
+    make_unit_test_file(
+        pytester,
+        "test_crash",
+        """
+            import os
+
+            import allure
+            import httpx
+            import pytest
+
+            from petstore.client import PetstoreClient
+            from petstore.utils.known_issues import known_issue
+
+
+            @pytest.fixture(scope="session")
+            def api(settings, coverage_recorder):
+                transport = httpx.MockTransport(lambda request: httpx.Response(500, json={}))
+                callbacks = [coverage_recorder]
+                with PetstoreClient(settings, transport=transport, response_callbacks=callbacks) as c:
+                    yield c
+
+
+            @allure.id("PET-08")
+            @known_issue("DEV-16")
+            def test_1_known(api):
+                result = api.pet.get_pet_by_id(1)
+                assert result.status == 200, result
+
+
+            @allure.id("PET-09")
+            def test_2_plain(api):
+                api.pet.get_pet_by_id(2)
+
+
+            def test_3_crash(api):
+                api.pet.get_pet_by_id(3)
+                os._exit(1)  # the worker dies: no teardown, no session-end write
+            """,
+    )
+    pytester.runpytest_subprocess("-p", "no:cacheprovider", "-p", "no:randomly", "-n", "1")
+    records = read_raw_files(out)[1]
+    assert [(r.allure_id, r.known_issue) for r in records] == [("PET-08", "DEV-16"), ("PET-09", None)]
