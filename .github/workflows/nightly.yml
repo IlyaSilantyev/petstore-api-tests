@@ -431,11 +431,32 @@ jobs:
       # Temurin 21 and the pinned Allure 2 zip, SHA-256 checked.
       - uses: ./.github/actions/setup-allure
 
-      - name: Download this run's test results
+      # One download per artifact, by name, into artifacts/<name>/. A pattern download that matches a single
+      # artifact unpacks it straight into artifacts/ (no subfolder), which left the public report empty (run
+      # 47707550570). continue-on-error: a planned job that failed before its upload leaves no artifact.
+      - name: Download the local results
+        if: needs.local.result != 'skipped'
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: nightly-*-attempt${{ github.run_attempt }}
-          path: artifacts
+          name: nightly-local-attempt${{ github.run_attempt }}
+          path: artifacts/nightly-local-attempt${{ github.run_attempt }}
+
+      - name: Download the contract-explore results
+        if: needs.contract-explore.result != 'skipped'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nightly-contract-explore-attempt${{ github.run_attempt }}
+          path: artifacts/nightly-contract-explore-attempt${{ github.run_attempt }}
+
+      - name: Download the public monitor results
+        if: needs.public.result != 'skipped'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nightly-public-attempt${{ github.run_attempt }}
+          path: artifacts/nightly-public-attempt${{ github.run_attempt }}
 
       - name: Publish the local report (reports/nightly)
         if: needs.plan.outputs.local == 'true' || needs.plan.outputs.explore == 'true'
