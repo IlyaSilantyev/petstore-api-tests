@@ -1,0 +1,209 @@
+# M3.3 first-run probes of the rows marked 'not probed' in docs/test-cases/store.md (C15, G3 Q-01).
+# Local container only (swaggerapi/petstore:1.0.9 @sha256:0e1dfe750f42613c266e0edf78fa3f0247c04226fe028d5b98d21cb42eb64649, port 18083), 2026-12-06.
+# Date, Server and Access-Control-* response headers removed. IDs are random per run.
+
+# Setup: a pet the orders point at
+$ curl -s -i -X POST 'http://localhost:18083/api/pet' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{"id":7108142536721,"name":"qa_m33_probe","photoUrls":[]}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536721,"name":"qa_m33_probe","photoUrls":[],"tags":[]}
+
+
+# STO-04: shipDate format x complete (raw JSON body), then GET
+$ curl -s -i -X POST 'http://localhost:18083/api/store/order' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{"id":7108142536722,"petId":7108142536721,"quantity":1,"status":"placed","complete":false,"shipDate":"2026-12-02T10:00:00.000Z"}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536722,"petId":7108142536721,"quantity":1,"shipDate":"2026-12-02T10:00:00.000+00:00","status":"placed","complete":false}
+
+
+$ curl -s -i -X GET 'http://localhost:18083/api/store/order/7108142536722' -H 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536722,"petId":7108142536721,"quantity":1,"shipDate":"2026-12-02T10:00:00.000+00:00","status":"placed","complete":false}
+
+
+$ curl -s -i -X POST 'http://localhost:18083/api/store/order' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{"id":7108142536723,"petId":7108142536721,"quantity":1,"status":"placed","complete":true,"shipDate":"2026-12-02T10:00:00.000Z"}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536723,"petId":7108142536721,"quantity":1,"shipDate":"2026-12-02T10:00:00.000+00:00","status":"placed","complete":true}
+
+
+$ curl -s -i -X GET 'http://localhost:18083/api/store/order/7108142536723' -H 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536723,"petId":7108142536721,"quantity":1,"shipDate":"2026-12-02T10:00:00.000+00:00","status":"placed","complete":true}
+
+
+$ curl -s -i -X POST 'http://localhost:18083/api/store/order' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{"id":7108142536724,"petId":7108142536721,"quantity":1,"status":"placed","complete":false,"shipDate":"2026-12-02T10:00:00Z"}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536724,"petId":7108142536721,"quantity":1,"shipDate":"2026-12-02T10:00:00.000+00:00","status":"placed","complete":false}
+
+
+$ curl -s -i -X GET 'http://localhost:18083/api/store/order/7108142536724' -H 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536724,"petId":7108142536721,"quantity":1,"shipDate":"2026-12-02T10:00:00.000+00:00","status":"placed","complete":false}
+
+
+$ curl -s -i -X POST 'http://localhost:18083/api/store/order' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{"id":7108142536725,"petId":7108142536721,"quantity":1,"status":"placed","complete":true,"shipDate":"2026-12-02T10:00:00Z"}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536725,"petId":7108142536721,"quantity":1,"shipDate":"2026-12-02T10:00:00.000+00:00","status":"placed","complete":true}
+
+
+$ curl -s -i -X GET 'http://localhost:18083/api/store/order/7108142536725' -H 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536725,"petId":7108142536721,"quantity":1,"shipDate":"2026-12-02T10:00:00.000+00:00","status":"placed","complete":true}
+
+
+$ curl -s -i -X POST 'http://localhost:18083/api/store/order' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{"id":7108142536726,"petId":7108142536721,"quantity":1,"status":"placed","complete":false,"shipDate":"2026-12-02T12:00:00.000+02:00"}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536726,"petId":7108142536721,"quantity":1,"shipDate":"2026-12-02T10:00:00.000+00:00","status":"placed","complete":false}
+
+
+$ curl -s -i -X GET 'http://localhost:18083/api/store/order/7108142536726' -H 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536726,"petId":7108142536721,"quantity":1,"shipDate":"2026-12-02T10:00:00.000+00:00","status":"placed","complete":false}
+
+
+$ curl -s -i -X POST 'http://localhost:18083/api/store/order' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{"id":7108142536727,"petId":7108142536721,"quantity":1,"status":"placed","complete":true,"shipDate":"2026-12-02T12:00:00.000+02:00"}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536727,"petId":7108142536721,"quantity":1,"shipDate":"2026-12-02T10:00:00.000+00:00","status":"placed","complete":true}
+
+
+$ curl -s -i -X GET 'http://localhost:18083/api/store/order/7108142536727' -H 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536727,"petId":7108142536721,"quantity":1,"shipDate":"2026-12-02T10:00:00.000+00:00","status":"placed","complete":true}
+
+
+$ curl -s -i -X POST 'http://localhost:18083/api/store/order' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{"id":7108142536728,"petId":7108142536721,"quantity":1,"status":"placed","complete":false}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536728,"petId":7108142536721,"quantity":1,"status":"placed","complete":false}
+
+
+$ curl -s -i -X GET 'http://localhost:18083/api/store/order/7108142536728' -H 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536728,"petId":7108142536721,"quantity":1,"status":"placed","complete":false}
+
+
+$ curl -s -i -X POST 'http://localhost:18083/api/store/order' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{"id":7108142536729,"petId":7108142536721,"quantity":1,"status":"placed","complete":true}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536729,"petId":7108142536721,"quantity":1,"status":"placed","complete":true}
+
+
+$ curl -s -i -X GET 'http://localhost:18083/api/store/order/7108142536729' -H 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536729,"petId":7108142536721,"quantity":1,"status":"placed","complete":true}
+
+
+# STO-05: quantity 0, int32 max, int32 max + 1
+$ curl -s -i -X POST 'http://localhost:18083/api/store/order' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{"id":7108142536730,"petId":7108142536721,"quantity":0,"status":"placed","complete":false}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536730,"petId":7108142536721,"quantity":0,"status":"placed","complete":false}
+
+
+$ curl -s -i -X GET 'http://localhost:18083/api/store/order/7108142536730' -H 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536730,"petId":7108142536721,"quantity":0,"status":"placed","complete":false}
+
+
+$ curl -s -i -X POST 'http://localhost:18083/api/store/order' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{"id":7108142536731,"petId":7108142536721,"quantity":2147483647,"status":"placed","complete":false}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536731,"petId":7108142536721,"quantity":2147483647,"status":"placed","complete":false}
+
+
+$ curl -s -i -X GET 'http://localhost:18083/api/store/order/7108142536731' -H 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":7108142536731,"petId":7108142536721,"quantity":2147483647,"status":"placed","complete":false}
+
+
+$ curl -s -i -X POST 'http://localhost:18083/api/store/order' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{"id":7108142536732,"petId":7108142536721,"quantity":2147483648,"status":"placed","complete":false}'
+HTTP/1.1 500 Server Error
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":500,"type":"unknown","message":"something bad happened"}
+
+
+$ curl -s -i -X GET 'http://localhost:18083/api/store/order/7108142536732' -H 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":1,"type":"error","message":"Order not found"}
+
+
+# STO-10 never-existed: DELETE an order id that was never created
+$ curl -s -i -X DELETE 'http://localhost:18083/api/store/order/7108142536733' -H 'Accept: application/json'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":404,"type":"unknown","message":"Order Not Found"}
+
+
+# Teardown
+$ curl -s -i -X DELETE 'http://localhost:18083/api/pet/7108142536721' -H 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"7108142536721"}
+
+
