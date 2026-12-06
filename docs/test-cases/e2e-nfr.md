@@ -81,7 +81,8 @@ Requirement for M4 (no M3.5 code):
 - **Soft:** a breach never fails the run. It is reported as a warning in the terminal summary and an Allure
   attachment `NFR-01 response times` (sample count, p50, p95, max, the five slowest requests as
   `METHOD path-template -> status (ms)`), and recorded so the trend can be read across runs.
-- **Minimum sample:** fewer than 20 samples → report "insufficient samples", no verdict.
+- **Minimum sample:** fewer than 10 samples → report "insufficient samples", no verdict (lowered from 20 at G4,
+  M4.5).
 - The report carries `NFR-01` as its ID so the coverage and traceability tools can find it; how that fits the
   collection rule (one `@allure.id` per **test item**) is an M4 design point (Q-16).
 
@@ -100,6 +101,7 @@ Requirement for M4:
   `setup()` (random 64-bit IDs, `qa_<RUN_ID>_` name) and deleted in `teardown()`; `GET /store/inventory`;
   `GET /pet/findByStatus?status=available`. **No writes during the load phase:** concurrent pet writes make
   collection reads return 500 (DEV-27), which would break the 0 % error target for a known reason.
-- **Thresholds:** `http_req_failed` rate == 0; `http_req_duration` p(95) < 500 ms. A breach fails the k6 run but the
-  job is non-gating until the owner decides otherwise.
+- **Thresholds (load phase only, `{phase:load}`; G4, M4.5):** `http_req_failed` rate == 0; `http_req_duration`
+  p(95) < 500 ms; plus `http_reqs` count > 0 so an empty load phase cannot pass. Setup and teardown requests are
+  reported, never gated. A breach fails the k6 run but the job is non-gating until the owner decides otherwise.
 - **Output:** k6 summary JSON under `reports/k6/`, attached to the Allure report by the M4/M5 pipeline.
