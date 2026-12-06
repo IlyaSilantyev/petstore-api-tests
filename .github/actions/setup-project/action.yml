@@ -1,0 +1,17 @@
+# Shared setup for .github/workflows/tests.yml and nightly.yml (M5.2). Run actions/checkout first.
+name: Set up uv and the project
+description: >-
+  uv 0.11.32 (same as local) with Python 3.12 and the uv cache, then `uv sync --locked`, so a uv.lock that is out
+  of date with pyproject.toml fails the job instead of being used silently.
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: "0.11.32"
+        python-version: "3.12"
+        enable-cache: true
+
+    - name: Install dependencies (uv sync --locked)
+      shell: bash
+      run: uv sync --locked
