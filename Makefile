@@ -5,7 +5,7 @@ ENV ?= local
 WORKERS ?= 1
 PYTEST = uv run pytest --env $(ENV) -n $(WORKERS) --alluredir=allure-results --junitxml=reports/junit.xml
 
-.PHONY: install verify lint typecheck unit models up down smoke regression contract coverage drift clean
+.PHONY: install verify lint typecheck unit models up down smoke regression contract contract-explore coverage drift clean
 
 install:
 	uv sync
@@ -38,8 +38,19 @@ smoke:
 regression:
 	$(PYTEST) -m "not unit and not contract"
 
+# Contract stage (CON-01, M4.1): Schemathesis on all 20 operations, local only (allow_fuzzing; rule 2).
+# One process (-n 0: DEV-27, and the findings report is written in-process) in spec order (no pytest-randomly).
+# `contract` is the gating fixed-seed stage; `contract-explore` uses CONTRACT_SEED or a random seed (printed),
+# writes reports/contract/findings.md and never fails the build on findings (exit 1); errors still fail it.
+CONTRACT_PYTEST = $(PYTEST) -n 0 -p no:randomly -m contract
+
 contract:
-	$(PYTEST) -m contract
+	CONTRACT_MODE=fixed $(CONTRACT_PYTEST)
+
+contract-explore:
+	CONTRACT_MODE=explore $(CONTRACT_PYTEST); status=$$?; \
+	if [ $$status -le 1 ]; then echo "contract-explore: exit $$status (findings never fail this stage)"; \
+	else exit $$status; fi
 
 # Report from reports/coverage/raw-*.jsonl (written by any suite run). Exit 2 when there are no records.
 coverage:
