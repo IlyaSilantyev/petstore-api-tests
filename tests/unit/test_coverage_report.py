@@ -53,10 +53,11 @@ def rec(
     worker: str = "gw0",
     cleanup: bool = False,
     setup: bool = False,
+    known_issue: str | None = None,
     **params: tuple[str, ...],
 ) -> RecordedCall:
     call = CallRecord(method, template, OP_IDS.get((method, template), "unknownOp"), status, **params)
-    return RecordedCall(call, worker, node, allure_id, cleanup, setup)
+    return RecordedCall(call, worker, node, allure_id, cleanup, setup, known_issue)
 
 
 def full_records(*, skip: AbstractSet[tuple[str, str, str]] = frozenset()) -> list[RecordedCall]:
@@ -200,6 +201,42 @@ def test_undocumented_accepted_vs_unexpected() -> None:
     assert response(report, "POST", "/user/createWithArray", "default").covered
     assert response(report, "POST", "/user", "default").covered
     assert report.operations_covered == 7  # the unknown path is not a spec operation
+
+
+def test_undocumented_responses_of_known_issue_tests_are_their_own_category() -> None:
+    """M4.3 (M3.2..M3.4 open question): a status seen only in known_issue tests is "known issue (DEV-xx)"."""
+    report = report_of(
+        [
+            rec("PUT", "/pet", 500, allure_id="PET-08", known_issue="DEV-16"),
+            rec("PUT", "/pet", 500, allure_id="PET-09", known_issue="DEV-16"),
+            rec("POST", "/store/order", 500, allure_id="STO-02", known_issue="DEV-16"),
+            rec("POST", "/store/order", 500, allure_id="STO-03", known_issue="DEV-21"),
+            rec("PUT", "/user/{username}", 500, allure_id="USR-14", known_issue="DEV-16"),
+            rec("PUT", "/user/{username}", 500, allure_id="USR-08"),  # a normal test got it too
+            rec("POST", "/pet", 200, allure_id="PET-01", known_issue="DEV-99"),  # override row wins
+            rec("GET", "/pet/{petId}", 500, known_issue="DEV-16", setup=True),  # setup: not counted
+        ]
+    )
+    rows = {(u.method, u.path, u.status): u for u in report.undocumented}
+    assert rows[("PUT", "/pet", 500)].verdict == "known issue (DEV-16)"
+    assert rows[("PUT", "/pet", 500)].category == "known_issue"
+    assert rows[("POST", "/store/order", 500)].verdict == "known issue (DEV-16, DEV-21)"
+    assert rows[("PUT", "/user/{username}", 500)].verdict == "unexpected"
+    assert rows[("POST", "/pet", 200)].verdict == "accepted (DEV-01)"
+    assert ("GET", "/pet/{petId}", 500) not in rows
+    assert (report.accepted_count, report.known_issue_count, report.unexpected_count) == (1, 2, 1)
+    data = report.to_json()
+    assert data["summary"]["undocumented"] == {"accepted": 1, "known_issue": 2, "unexpected": 1}
+    put_pet = next(u for u in data["undocumented"] if u["path"] == "/pet" and u["status"] == 500)
+    assert put_pet["category"] == "known_issue"
+    assert put_pet["known_issues"] == ["DEV-16"]
+    summary = render_summary(report)
+    assert "| Undocumented responses | 1 accepted, 2 known issue, 1 unexpected |" in summary
+    assert "Known-issue undocumented responses: `PUT /pet 500` (DEV-16), " in summary
+    assert "Unexpected undocumented responses: `PUT /user/{username} 500`" in summary
+    html = render_html(report)
+    assert '<tr class="known_issue">' in html
+    assert "known issue (DEV-16, DEV-21)" in html
 
 
 def test_default_only_statuses_are_never_undocumented() -> None:
@@ -411,7 +448,7 @@ def test_json_and_summary() -> None:
         "percent": 100.0,
         "gated": False,
     }
-    assert data["summary"]["undocumented"] == {"accepted": 0, "unexpected": 1}
+    assert data["summary"]["undocumented"] == {"accepted": 0, "known_issue": 0, "unexpected": 1}
     assert data["summary"]["gates"]["responses"] == {
         "target_percent": 90.0,
         "target_covered": 33,

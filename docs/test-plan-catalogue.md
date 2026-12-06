@@ -34,7 +34,7 @@ Auth schemes: `api_key` (header) and `petstore_auth` (OAuth2 implicit).
 
 Priorities: P1 = core CRUD, smoke and regression. P2 = secondary paths, regression. P3 = deprecated, smoke only.
 
-## 6. Scenario catalogue (58 IDs: 52 plus PET-25..28 and USR-14, added at G1 on 2026-12-03, and STO-12, added at G3 on 2026-12-05)
+## 6. Scenario catalogue (59 IDs: 52 plus PET-25..28 and USR-14, added at G1 on 2026-12-03, STO-12, added at G3 on 2026-12-05, and CON-01, added at M4.1 on 2026-12-06)
 
 G3 (2026-12-05) applied P-01..P-11 from `docs/test-cases/README.md`. "Smoke only" IDs get no M3 test: the smoke test covers their only variant.
 
@@ -103,6 +103,11 @@ G3 (2026-12-05) applied P-01..P-11 from `docs/test-cases/README.md`. "Smoke only
 | USR-12 | GET /user/login | Wrong password; unknown user | Negative | 400 per spec (likely 200: known_issue) | P2 |
 | USR-13 | GET /user/logout | Log out after login | State transitions | 200 | P2 |
 | USR-14 | PUT /user/{username} | Malformed or wrong-typed body; wrong Content-Type | Negative | 400; wrong Content-Type → 415 | P2 |
+
+### Contract (added at M4.1, owner-approved 2026-12-06)
+| ID | Operation | Scenario | Technique | Expected | Priority |
+| --- | --- | --- | --- | --- | --- |
+| CON-01 | all 20 operations | Schemathesis fuzzing of the pinned spec, positive data (fixed seed gating, random seed exploratory) | Property-based (fuzzing) | No 5xx; every response conforms to the spec plus the approved overrides; known deviations strict xfail | P1 |
 
 ### End-to-end and non-functional
 | ID | Flow | Technique | Expected | Priority |
