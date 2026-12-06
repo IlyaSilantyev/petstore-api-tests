@@ -1,0 +1,249 @@
+# M3.4 unprobed rows (C15, G3 Q-01): first-run requests and responses.
+# Local container only (swaggerapi/petstore:1.0.9 @sha256:0e1dfe750f42613c266e0edf78fa3f0247c04226fe028d5b98d21cb42eb64649, port 18084), 2026-12-06.
+# Date, Server and Access-Control-* response headers removed. Passwords are throwaway values (qa-probe).
+
+## USR-01 username-only: POST /user with only username (no id) (Q-12)
+$ curl -s -i '-X' 'POST' 'http://localhost:18084/api/user' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"username":"qa_m34_f59f8718_only"}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"12"}
+
+
+$ curl -s -i 'http://localhost:18084/api/user/qa_m34_f59f8718_only' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":12,"username":"qa_m34_f59f8718_only","userStatus":0}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:18084/api/user/qa_m34_f59f8718_only' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"qa_m34_f59f8718_only"}
+
+
+## USR-07 T1: create and read users with special characters (Q-13)
+### row space: username 'qa_m34_f59f8718_7 x', path segment 'qa_m34_f59f8718_7%20x'
+$ curl -s -i '-X' 'POST' 'http://localhost:18084/api/user' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '--data-binary' '{"id":618230426,"username":"qa_m34_f59f8718_7 x","firstName":"Qa","lastName":"Probe","email":"qa@example.com","password":"qa-probe","phone":"0","userStatus":0}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"618230426"}
+
+
+$ curl -s -i 'http://localhost:18084/api/user/qa_m34_f59f8718_7%20x' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":618230426,"username":"qa_m34_f59f8718_7 x","firstName":"Qa","lastName":"Probe","email":"qa@example.com","password":"qa-probe","phone":"0","userStatus":0}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:18084/api/user/qa_m34_f59f8718_7%20x' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"qa_m34_f59f8718_7 x"}
+
+
+### row unicode: username 'qa_m34_f59f8718_7_ü日', path segment 'qa_m34_f59f8718_7_%C3%BC%E6%97%A5'
+$ curl -s -i '-X' 'POST' 'http://localhost:18084/api/user' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '--data-binary' '{"id":107254404,"username":"qa_m34_f59f8718_7_ü日","firstName":"Qa","lastName":"Probe","email":"qa@example.com","password":"qa-probe","phone":"0","userStatus":0}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"107254404"}
+
+
+$ curl -s -i 'http://localhost:18084/api/user/qa_m34_f59f8718_7_%C3%BC%E6%97%A5' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":107254404,"username":"qa_m34_f59f8718_7_ü日","firstName":"Qa","lastName":"Probe","email":"qa@example.com","password":"qa-probe","phone":"0","userStatus":0}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:18084/api/user/qa_m34_f59f8718_7_%C3%BC%E6%97%A5' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"qa_m34_f59f8718_7_ü日"}
+
+
+### row plus: username 'qa_m34_f59f8718_7+x', path segment 'qa_m34_f59f8718_7%2Bx'
+$ curl -s -i '-X' 'POST' 'http://localhost:18084/api/user' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '--data-binary' '{"id":1526911150,"username":"qa_m34_f59f8718_7+x","firstName":"Qa","lastName":"Probe","email":"qa@example.com","password":"qa-probe","phone":"0","userStatus":0}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"1526911150"}
+
+
+$ curl -s -i 'http://localhost:18084/api/user/qa_m34_f59f8718_7%2Bx' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":1526911150,"username":"qa_m34_f59f8718_7+x","firstName":"Qa","lastName":"Probe","email":"qa@example.com","password":"qa-probe","phone":"0","userStatus":0}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:18084/api/user/qa_m34_f59f8718_7%2Bx' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"qa_m34_f59f8718_7+x"}
+
+
+### row dot: username 'qa_m34_f59f8718_7.x', path segment 'qa_m34_f59f8718_7.x'
+$ curl -s -i '-X' 'POST' 'http://localhost:18084/api/user' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '--data-binary' '{"id":1981217896,"username":"qa_m34_f59f8718_7.x","firstName":"Qa","lastName":"Probe","email":"qa@example.com","password":"qa-probe","phone":"0","userStatus":0}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"1981217896"}
+
+
+$ curl -s -i 'http://localhost:18084/api/user/qa_m34_f59f8718_7.x' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":1981217896,"username":"qa_m34_f59f8718_7.x","firstName":"Qa","lastName":"Probe","email":"qa@example.com","password":"qa-probe","phone":"0","userStatus":0}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:18084/api/user/qa_m34_f59f8718_7.x' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"qa_m34_f59f8718_7.x"}
+
+
+### row at-sign: username 'qa_m34_f59f8718_7@example', path segment 'qa_m34_f59f8718_7%40example'
+$ curl -s -i '-X' 'POST' 'http://localhost:18084/api/user' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '--data-binary' '{"id":2435524642,"username":"qa_m34_f59f8718_7@example","firstName":"Qa","lastName":"Probe","email":"qa@example.com","password":"qa-probe","phone":"0","userStatus":0}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"2435524642"}
+
+
+$ curl -s -i 'http://localhost:18084/api/user/qa_m34_f59f8718_7%40example' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":2435524642,"username":"qa_m34_f59f8718_7@example","firstName":"Qa","lastName":"Probe","email":"qa@example.com","password":"qa-probe","phone":"0","userStatus":0}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:18084/api/user/qa_m34_f59f8718_7%40example' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"qa_m34_f59f8718_7@example"}
+
+
+### row percent: username 'qa_m34_f59f8718_7%41', path segment 'qa_m34_f59f8718_7%2541'
+$ curl -s -i '-X' 'POST' 'http://localhost:18084/api/user' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '--data-binary' '{"id":2889831388,"username":"qa_m34_f59f8718_7%41","firstName":"Qa","lastName":"Probe","email":"qa@example.com","password":"qa-probe","phone":"0","userStatus":0}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"2889831388"}
+
+
+$ curl -s -i 'http://localhost:18084/api/user/qa_m34_f59f8718_7%2541' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":2889831388,"username":"qa_m34_f59f8718_7%41","firstName":"Qa","lastName":"Probe","email":"qa@example.com","password":"qa-probe","phone":"0","userStatus":0}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:18084/api/user/qa_m34_f59f8718_7%2541' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"qa_m34_f59f8718_7%41"}
+
+
+### row slash: username 'qa_m34_f59f8718_7/x', path segment 'qa_m34_f59f8718_7%2Fx'
+$ curl -s -i '-X' 'POST' 'http://localhost:18084/api/user' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '--data-binary' '{"id":6735366,"username":"qa_m34_f59f8718_7/x","firstName":"Qa","lastName":"Probe","email":"qa@example.com","password":"qa-probe","phone":"0","userStatus":0}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"6735366"}
+
+
+$ curl -s -i 'http://localhost:18084/api/user/qa_m34_f59f8718_7%2Fx' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":6735366,"username":"qa_m34_f59f8718_7/x","firstName":"Qa","lastName":"Probe","email":"qa@example.com","password":"qa-probe","phone":"0","userStatus":0}
+
+
+$ curl -s -i '-X' 'DELETE' 'http://localhost:18084/api/user/qa_m34_f59f8718_7%2Fx' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"qa_m34_f59f8718_7/x"}
+
+
+## USR-12 no-password: login with only username (unknown user)
+$ curl -s -i 'http://localhost:18084/api/user/login?username=qa_m34_f59f8718_nopw' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+X-Expires-After: Sun Dec 06 09:43:06 UTC 2026
+X-Rate-Limit: 5000
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"logged in user session:1796546586330"}
+
+
+## USR-03/USR-04 five: createWithArray and createWithList with 5 users
+$ curl -s -i '-X' 'POST' 'http://localhost:18084/api/user/createWithArray' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '[{"id":1167495515,"username":"qa_m34_f59f8718_createWithArray_1","password":"qa-probe"},{"id":2713332078,"username":"qa_m34_f59f8718_createWithArray_2","password":"qa-probe"},{"id":3269774228,"username":"qa_m34_f59f8718_createWithArray_3","password":"qa-probe"},{"id":41066218684,"username":"qa_m34_f59f8718_createWithArray_4","password":"qa-probe"},{"id":5741812819,"username":"qa_m34_f59f8718_createWithArray_5","password":"qa-probe"}]'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"ok"}
+
+
+$ curl -s -i 'http://localhost:18084/api/user/qa_m34_f59f8718_createWithArray_5' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":5741812819,"username":"qa_m34_f59f8718_createWithArray_5","password":"qa-probe","userStatus":0}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:18084/api/user/createWithList' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '[{"id":11715516980,"username":"qa_m34_f59f8718_createWithList_1","password":"qa-probe"},{"id":2312432763,"username":"qa_m34_f59f8718_createWithList_2","password":"qa-probe"},{"id":3961615040,"username":"qa_m34_f59f8718_createWithList_3","password":"qa-probe"},{"id":4246658541,"username":"qa_m34_f59f8718_createWithList_4","password":"qa-probe"},{"id":52923824423,"username":"qa_m34_f59f8718_createWithList_5","password":"qa-probe"}]'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"ok"}
+
+
+$ curl -s -i 'http://localhost:18084/api/user/qa_m34_f59f8718_createWithList_5' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":52923824423,"username":"qa_m34_f59f8718_createWithList_5","password":"qa-probe","userStatus":0}
+
+
