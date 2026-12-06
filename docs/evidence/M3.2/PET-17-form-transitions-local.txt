@@ -1,0 +1,68 @@
+# M3.2: PET-17 rows pending-to-sold, sold-to-available, name-only, status-only (Q-07)
+# Local container only (swaggerapi/petstore:1.0.9 @sha256:0e1dfe750f42613c266e0edf78fa3f0247c04226fe028d5b98d21cb42eb64649, port 18082), 2026-12-06.
+# Date, Server and Access-Control-* response headers removed. Lines longer than 600 characters are trimmed.
+
+$ curl -s -i '-X' 'POST' 'http://localhost:18082/api/pet/2783388395547778933' '-H' 'Accept: application/json' '--data-urlencode' 'name=qa_m32probe_f1new' '--data-urlencode' 'status=sold'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"2783388395547778933"}
+
+
+$ curl -s -i 'http://localhost:18082/api/pet/2783388395547778933' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":2783388395547778933,"name":"qa_m32probe_f1new","photoUrls":["https://example.com/qa/1.png"],"tags":[],"status":"sold"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:18082/api/pet/6763351059611840316' '-H' 'Accept: application/json' '--data-urlencode' 'name=qa_m32probe_f2new' '--data-urlencode' 'status=available'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"6763351059611840316"}
+
+
+$ curl -s -i 'http://localhost:18082/api/pet/6763351059611840316' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":6763351059611840316,"name":"qa_m32probe_f2new","photoUrls":["https://example.com/qa/1.png"],"tags":[],"status":"available"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:18082/api/pet/8104514989107246968' '-H' 'Accept: application/json' '--data-urlencode' 'name=qa_m32probe_f3new'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"8104514989107246968"}
+
+
+$ curl -s -i 'http://localhost:18082/api/pet/8104514989107246968' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":8104514989107246968,"name":"qa_m32probe_f3new","photoUrls":["https://example.com/qa/1.png"],"tags":[],"status":"available"}
+
+
+$ curl -s -i '-X' 'POST' 'http://localhost:18082/api/pet/8839090388326299912' '-H' 'Accept: application/json' '--data-urlencode' 'status=sold'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"8839090388326299912"}
+
+
+$ curl -s -i 'http://localhost:18082/api/pet/8839090388326299912' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":8839090388326299912,"name":"qa_m32probe_f4","photoUrls":["https://example.com/qa/1.png"],"tags":[],"status":"sold"}
+
+

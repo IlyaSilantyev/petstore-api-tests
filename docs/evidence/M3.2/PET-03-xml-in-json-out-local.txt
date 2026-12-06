@@ -1,0 +1,20 @@
+# M3.2: PET-03 row xml-in-json-out (Q-04)
+# Local container only (swaggerapi/petstore:1.0.9 @sha256:0e1dfe750f42613c266e0edf78fa3f0247c04226fe028d5b98d21cb42eb64649, port 18082), 2026-12-06.
+# Date, Server and Access-Control-* response headers removed. Lines longer than 600 characters are trimmed.
+
+$ curl -s -i '-X' 'POST' 'http://localhost:18082/api/pet' '-H' 'Content-Type: application/xml' '-H' 'Accept: application/json' '-d' '<Pet><id>2458349146244183045</id><category><id>7</id><name>c</name></category><name>qa_m32probe_xml</name><photoUrls><photoUrl>https://example.com/qa/1.png</photoUrl></photoUrls><tags><tag><id>8</id><name>qa_m32probe_t</name></tag></tags><status>available</status></Pet>'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":2458349146244183045,"category":{"id":7,"name":"c"},"name":"qa_m32probe_xml","photoUrls":["https://example.com/qa/1.png"],"tags":[{"id":8,"name":"qa_m32probe_t"}],"status":"available"}
+
+
+$ curl -s -i 'http://localhost:18082/api/pet/2458349146244183045' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":2458349146244183045,"category":{"id":7,"name":"c"},"name":"qa_m32probe_xml","photoUrls":["https://example.com/qa/1.png"],"tags":[{"id":8,"name":"qa_m32probe_t"}],"status":"available"}
+
+
