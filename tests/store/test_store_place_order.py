@@ -8,13 +8,11 @@ import pytest
 
 from petstore.client import PetstoreClient
 from petstore.data import CleanupRegistry, PetFactory, build_order, new_id
+from petstore.data.constants import K
 from petstore.models import OrderStatus
 from petstore.utils.known_issues import deviation_link, known_issue
 
 pytestmark = [allure.feature("Store"), allure.story("placeOrder")]
-
-INT32_MAX = 2147483647
-INT32_MAX_PLUS_1 = 2147483648
 
 
 @allure.id("STO-03")
@@ -117,7 +115,7 @@ def test_place_order_ship_date_and_complete(
 @allure.title("Order quantity 0, negative, overflow")
 @pytest.mark.regression
 @pytest.mark.writes
-@pytest.mark.parametrize("quantity", [INT32_MAX], ids=["int32-max"])
+@pytest.mark.parametrize("quantity", [K.INT32_MAX], ids=["int32-max"])
 def test_place_order_quantity_valid_boundary(
     api: PetstoreClient, pet_factory: PetFactory, cleanup: CleanupRegistry, quantity: int
 ) -> None:
@@ -142,7 +140,7 @@ def test_place_order_quantity_valid_boundary(
     [
         pytest.param(0, marks=known_issue("DEV-18").marks),
         pytest.param(-1, marks=known_issue("DEV-18").marks),
-        pytest.param(INT32_MAX_PLUS_1, marks=known_issue("DEV-16").marks),
+        pytest.param(K.INT32_MAX_PLUS_1, marks=known_issue("DEV-16").marks),
     ],
     ids=["zero", "minus-one", "int32-max-plus-1"],
 )

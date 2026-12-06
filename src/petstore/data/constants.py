@@ -1,10 +1,12 @@
-"""The shared constants ``K.*`` of ``docs/test-cases/README.md``, for the pet suite."""
+"""The shared constants ``K.*`` of ``docs/test-cases/README.md``: boundary values and upload fixtures used by
+every suite (``from petstore.data.constants import K``)."""
 
 import base64
 from pathlib import Path
 from typing import Final
 
 ASSETS: Final = Path(__file__).resolve().parent / "assets"
+"""Binary fixtures shipped with the package (``src/petstore/data/assets/``)."""
 
 
 class K:
@@ -21,4 +23,4 @@ class K:
     )
     """A 1x1 PNG."""
     JPEG_1X1: Final = (ASSETS / "pixel.jpg").read_bytes()
-    """A baseline 1x1 JPEG (``tests/pet/assets/pixel.jpg``, 777 bytes)."""
+    """A baseline 1x1 JPEG (``src/petstore/data/assets/pixel.jpg``, 777 bytes)."""

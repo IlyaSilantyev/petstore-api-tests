@@ -143,6 +143,8 @@ a row known_issue with a DEV that does not describe the behaviour.
 
 ### Constants (`K.*`)
 
+Import them with `from petstore.data.constants import K` (moved there in M3.4b from `tests/pet/`).
+
 | Name | Value |
 | --- | --- |
 | `K.INT64_MAX` | `9223372036854775807` |
@@ -151,7 +153,7 @@ a row known_issue with a DEV that does not describe the behaviour.
 | `K.INT32_MAX` | `2147483647` |
 | `K.INT32_MAX_PLUS_1` | `2147483648` |
 | `K.PNG_1X1` | `base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")` (1×1 PNG) |
-| `K.JPEG_1X1` | bytes of `tests/pet/assets/pixel.jpg`: any baseline 1×1 JPEG ≤ 1 KB (starts `FF D8 FF`, ends `FF D9`), committed by M3.2 |
+| `K.JPEG_1X1` | bytes of `src/petstore/data/assets/pixel.jpg`: any baseline 1×1 JPEG ≤ 1 KB (starts `FF D8 FF`, ends `FF D9`), committed by M3.2 |
 
 Path IDs may be passed as `int` or `str`; body IDs above int64 are Python ints in a mapping (`json.dumps` writes them
 as JSON numbers).

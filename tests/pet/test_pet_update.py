@@ -6,10 +6,10 @@ from typing import Any
 
 import allure
 import pytest
-from pet_constants import K
 
 from petstore.client import JSON, XML, PetstoreClient
 from petstore.data import CleanupRegistry, PetFactory, build_pet, new_id
+from petstore.data.constants import K
 from petstore.models import Category, Pet, PetStatus, Tag
 from petstore.utils.known_issues import deviation_link, known_issue
 
