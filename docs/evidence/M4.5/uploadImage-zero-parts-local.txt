@@ -1,0 +1,56 @@
+# M4.5 item 2 (G4, NEW-1 -> DEV-09): POST /pet/{petId}/uploadImage with a multipart body that has zero parts.
+# Local container only (swaggerapi/petstore:1.0.9 @sha256:0e1dfe750f42613c266e0edf78fa3f0247c04226fe028d5b98d21cb42eb64649, petstore-m45), 2026-12-06.
+# Date, Server and Access-Control-* response headers removed. A literal CR LF in a curl argument is shown as \r\n.
+
+# Setup: a pet that exists, so the 400 is not a missing-pet answer
+$ curl -s -i '-X' 'POST' 'http://localhost:18095/api/pet' '-H' 'Content-Type: application/json' '-d' '{"id":132911617717385293,"name":"qa_m45_upload","photoUrls":[]}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":132911617717385293,"name":"qa_m45_upload","photoUrls":[],"tags":[]}
+
+
+# 1. Schemathesis' minimal example: both formData parameters are optional, so it sends neither; the body holds only the close delimiter
+$ curl -s -i '-X' 'POST' 'http://localhost:18095/api/pet/132911617717385293/uploadImage' '-H' 'Content-Type: multipart/form-data; boundary=c637e12e2b1a998d80d1b087531af51c' '-H' 'Accept: application/json' '--data-binary' '--c637e12e2b1a998d80d1b087531af51c--\r\n'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":400,"type":"unknown","message":"org.jvnet.mimepull.MIMEParsingException: Missing start boundary"}
+
+
+# 2. Multipart Content-Type, empty body
+$ curl -s -i '-X' 'POST' 'http://localhost:18095/api/pet/132911617717385293/uploadImage' '-H' 'Content-Type: multipart/form-data; boundary=c637e12e2b1a998d80d1b087531af51c' '-H' 'Accept: application/json' '--data-binary' ''
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":400,"type":"unknown","message":"org.jvnet.mimepull.MIMEParsingException: Missing start boundary"}
+
+
+# 3. Control: one empty part -> 200 (DEV-25: a missing file is accepted)
+$ curl -s -i '-X' 'POST' 'http://localhost:18095/api/pet/132911617717385293/uploadImage' '-H' 'Accept: application/json' '-F' 'additionalMetadata='
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"additionalMetadata: \nUploaded null, 0 bytes"}
+
+
+# 4. A pet id that does not exist, zero parts -> the same 400 (the multipart parse fails before the pet lookup)
+$ curl -s -i '-X' 'POST' 'http://localhost:18095/api/pet/4316157493731842924/uploadImage' '-H' 'Content-Type: multipart/form-data; boundary=c637e12e2b1a998d80d1b087531af51c' '-H' 'Accept: application/json' '--data-binary' '--c637e12e2b1a998d80d1b087531af51c--\r\n'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":400,"type":"unknown","message":"org.jvnet.mimepull.MIMEParsingException: Missing start boundary"}
+
+
+# Cleanup
+$ curl -s -i '-X' 'DELETE' 'http://localhost:18095/api/pet/132911617717385293' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":200,"type":"unknown","message":"132911617717385293"}

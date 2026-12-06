@@ -236,6 +236,17 @@ def test_to_result_keeps_the_exchange() -> None:
             200,
             {"code": 200, "type": "unknown", "message": "ok"},
         ),  # DEV-08
+        (
+            "POST",
+            "/pet/{petId}/uploadImage",
+            "uploadFile",
+            400,
+            {
+                "code": 400,
+                "type": "unknown",
+                "message": "org.jvnet.mimepull.MIMEParsingException: Missing start boundary",
+            },
+        ),  # G4 (M4.5): NEW-1 is DEV-09; the body from docs/evidence/M4.5/uploadImage-zero-parts-local.txt
     ],
 )
 def test_spec_and_overrides_accepts_the_approved_responses(
@@ -246,8 +257,8 @@ def test_spec_and_overrides_accepts_the_approved_responses(
 
 
 def test_spec_and_overrides_reports_undocumented_statuses_as_assertions() -> None:
-    case, response = fake_exchange("POST", "/pet/{petId}/uploadImage", "uploadFile", 400, {"code": 400})
-    with pytest.raises(AssertionError, match=r"^undocumented response: .*uploadImage -> 400"):
+    case, response = fake_exchange("POST", "/pet/{petId}/uploadImage", "uploadFile", 404, {"code": 404})
+    with pytest.raises(AssertionError, match=r"^undocumented response: .*uploadImage -> 404"):
         checks.spec_and_overrides(cast(Any, None), response, case)
 
 
