@@ -142,8 +142,24 @@ def test_publish_never_runs_on_pull_requests_and_never_gates(tests_yml: dict[str
     step = next(s for s in publish["steps"] if "run" in s)
     assert step["run"] == 'scripts/ci-publish-allure.sh publish "$REPORT" artifacts/results-*'
     assert step["env"]["REPORT"] == "${{ needs.verify.outputs.env == 'public' && 'tests-public' || 'tests' }}"
-    download = next(s for s in publish["steps"] if s.get("uses", "").startswith("actions/download-artifact@"))
-    assert download["with"]["pattern"] == "results-*-attempt${{ github.run_attempt }}"
+    downloads = [s for s in publish["steps"] if s.get("uses", "").startswith("actions/download-artifact@")]
+    assert [d["with"]["name"] for d in downloads] == [
+        "results-api-${{ needs.verify.outputs.env }}-attempt${{ github.run_attempt }}",
+        "results-contract-attempt${{ github.run_attempt }}",
+    ]
+
+
+@pytest.mark.parametrize("workflow", ["tests.yml", "nightly.yml"])
+def test_publish_downloads_each_artifact_by_name_into_its_own_folder(workflow: str) -> None:
+    # A pattern download matching one artifact unpacks it into the path itself (run 47707550570).
+    publish = load(WORKFLOWS / workflow)["jobs"]["publish"]
+    downloads = [s for s in publish["steps"] if s.get("uses", "").startswith("actions/download-artifact@")]
+    assert downloads
+    for d in downloads:
+        assert "pattern" not in d["with"]
+        assert d["with"]["path"] == f"artifacts/{d['with']['name']}"
+        assert d["continue-on-error"] is True
+        assert d["if"].endswith(".result != 'skipped'")
 
 
 def test_nightly_publishes_local_and_public_into_separate_reports(nightly: dict[str, Any]) -> None:
