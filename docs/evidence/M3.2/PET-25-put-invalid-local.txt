@@ -1,0 +1,28 @@
+# M3.2: PET-25 rows status-bogus and photourls-string on PUT /pet (existing pet, no status)
+# Local container only (swaggerapi/petstore:1.0.9 @sha256:0e1dfe750f42613c266e0edf78fa3f0247c04226fe028d5b98d21cb42eb64649, port 18082), 2026-12-06.
+# Date, Server and Access-Control-* response headers removed. Lines longer than 600 characters are trimmed.
+
+$ curl -s -i '-X' 'PUT' 'http://localhost:18082/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":1207410987515537492,"name":"qa_m32probe_put","photoUrls":["https://example.com/qa/1.png"],"status":"qa_m32probe_bogus"}'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":1207410987515537492,"name":"qa_m32probe_put","photoUrls":["https://example.com/qa/1.png"],"tags":[],"status":"qa_m32probe_bogus"}
+
+
+$ curl -s -i '-X' 'PUT' 'http://localhost:18082/api/pet' '-H' 'Content-Type: application/json' '-H' 'Accept: application/json' '-d' '{"id":1207410987515537492,"name":"qa_m32probe_put","photoUrls":"notalist"}'
+HTTP/1.1 500 Server Error
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"code":500,"type":"unknown","message":"something bad happened"}
+
+
+$ curl -s -i 'http://localhost:18082/api/pet/1207410987515537492' '-H' 'Accept: application/json'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+{"id":1207410987515537492,"name":"qa_m32probe_put","photoUrls":["https://example.com/qa/1.png"],"tags":[],"status":"qa_m32probe_bogus"}
+
+
