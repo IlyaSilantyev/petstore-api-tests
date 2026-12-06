@@ -20,6 +20,7 @@ from petstore.utils.allure_labels import (
     severity_of,
 )
 from petstore.utils.allure_report import (
+    CATEGORIES_PATH,
     environment_properties,
     image_reference,
     package_versions,
@@ -145,6 +146,25 @@ def test_wired_labels_and_environment(tmp_path: Path) -> None:
     assert props["workers"] == "2"
     assert props["version.pytest"]
     assert props["version.allure-pytest"]
+
+
+def test_clean_alluredir_with_xdist_keeps_environment_and_categories(tmp_path: Path) -> None:
+    """CI runs ``-n 1 --clean-alluredir`` (M5.1). Each xdist worker's allure-pytest cleans the directory when
+    it starts, after the controller's session start wrote the two files; the controller writes them again at
+    session finish (found in M5.3: the CI artifacts had neither file)."""
+    (tmp_path / "suite").mkdir()
+    (tmp_path / "suite" / "test_suite.py").write_text(textwrap.dedent(SUITE_MODULE))
+    results = tmp_path / "ar"
+    results.mkdir()
+    (results / "stale-result.json").write_text("{}")
+    done = run_session(tmp_path, "-n", "1", "--clean-alluredir", f"--alluredir={results}")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not (results / "stale-result.json").exists()
+    assert len(list(results.glob("*-result.json"))) == 3
+    props = (results / "environment.properties").read_text()
+    assert "run.id=unitrun1\n" in props
+    assert "workers=1\n" in props
+    assert (results / "categories.json").read_text() == CATEGORIES_PATH.read_text()
 
 
 def test_wired_unknown_id_fails_collection(tmp_path: Path) -> None:
