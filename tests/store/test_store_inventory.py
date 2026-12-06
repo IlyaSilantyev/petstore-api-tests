@@ -21,9 +21,8 @@ pytestmark = [allure.feature("Store"), allure.story("getInventory")]
 @pytest.mark.writes
 @pytest.mark.local_only
 @deviation_link("DEV-02")
-def test_inventory_sold_count_rises(api: PetstoreClient, pet_factory: PetFactory, settings: Settings) -> None:
+def test_inventory_sold_count_rises(api: PetstoreClient, pet_factory: PetFactory) -> None:
     # The only exact count on a shared collection (C7): valid on local (local_only) with one worker (DEV-27).
-    assert settings.name == "local", settings.name
     if os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1") != "1":
         pytest.skip("STO-02 needs WORKERS=1 (DEV-27, exact counts)")
     pet = pet_factory()  # status available, created before the first inventory read
@@ -72,7 +71,7 @@ def test_inventory_api_key(api: PetstoreClient, settings: Settings, key_row: str
 
 
 @allure.id("STO-12")
-@allure.title("GET /store/inventory with Accept: application/xml returns 406")
+@allure.title("GET /store/inventory with `Accept: application/xml` → 406")
 @pytest.mark.negative
 def test_inventory_accept_xml_is_not_acceptable(api: PetstoreClient) -> None:
     result = api.store.get_inventory(accept=XML)
