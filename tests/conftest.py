@@ -115,6 +115,11 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     config = session.config
     if recording_enabled():
         reset_output_dir(config)
+    _write_allure_metadata(config)
+
+
+def _write_allure_metadata(config: pytest.Config) -> None:
+    """``categories.json`` and ``environment.properties`` into ``--alluredir``, on the controller only."""
     results = _alluredir(config)
     if results is None or is_worker(config):
         return
@@ -141,9 +146,13 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) ->
 
 
 def pytest_sessionfinish(session: pytest.Session) -> None:
-    """NFR-01 on the controller after a ``-m smoke`` run: merge every worker's samples (coverage raw files),
+    """Write the Allure metadata again: with xdist and ``--clean-alluredir`` every worker's allure-pytest
+    cleans the directory when it starts, after :func:`pytest_sessionstart` wrote it (M5.3).
+
+    NFR-01 on the controller after a ``-m smoke`` run: merge every worker's samples (coverage raw files),
     write the report and the Allure session result; never changes the exit status (soft)."""
     config = session.config
+    _write_allure_metadata(config)
     if is_worker(config) or not recording_enabled() or not nfr.is_smoke_run(config.option.markexpr):
         return
     settings = load_settings(config.getoption("--env"))

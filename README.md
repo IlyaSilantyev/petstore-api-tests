@@ -59,3 +59,27 @@ gh workflow run nightly.yml -f target=local -f suite=full    # local, contract-e
 gh workflow run nightly.yml -f target=public -f suite=smoke  # the public monitor
 ```
 `suite=contract` on `local` runs `contract-explore`. Dispatched runs never open issues.
+
+## Reports
+Allure reports are published to GitHub Pages: **https://ilyasilantyev.github.io/petstore-api-tests/**
+
+| Report | Source | Latest |
+| --- | --- | --- |
+| `tests` | `tests.yml` on push to `main` and dispatch with `target=local` | [reports/tests/latest/](https://ilyasilantyev.github.io/petstore-api-tests/reports/tests/latest/) |
+| `tests-public` | `tests.yml` dispatch with `target=public` | [reports/tests-public/latest/](https://ilyasilantyev.github.io/petstore-api-tests/reports/tests-public/latest/) |
+| `nightly` | `nightly.yml`: `local` and `contract-explore` | [reports/nightly/latest/](https://ilyasilantyev.github.io/petstore-api-tests/reports/nightly/latest/) |
+| `nightly-public` | `nightly.yml`: the public monitor | [reports/nightly-public/latest/](https://ilyasilantyev.github.io/petstore-api-tests/reports/nightly-public/latest/) |
+
+- The `publish` job of each workflow merges the run's `allure-results` artifacts, generates the report with the
+  Allure 2 CLI (version and SHA-256 pinned in `.github/actions/setup-allure`) and pushes it to the `gh-pages`
+  branch as `reports/<report>/<run_number>/` and `reports/<report>/latest/` (`scripts/ci-publish-allure.sh`).
+  The job summary links the run's report. Publishing runs on `main` only.
+- History (trend charts, per-test history) covers the last 20 runs of each report (`KEEP_RUNS`): it is read from
+  `reports/<report>/latest/history`. Only the 5 newest run folders are kept as full reports (`KEEP_FOLDERS`, about
+  13 MB each); older runs are visible in the trend only. The `gh-pages` git history keeps growing (no squash: it
+  would need a force-push).
+- On a scheduled nightly run, a failed publish opens or updates the `ci-failure` issue.
+- Pull requests do not publish; their results stay in the run's artifacts (14 days).
+- Only the `publish` jobs can write (`contents: write`), one at a time (concurrency group `pages-publish`); a
+  rejected push is fetched, rebased and retried (3 attempts, never forced). A publish failure never blocks a pull
+  request (`ci-ok` does not depend on it).
