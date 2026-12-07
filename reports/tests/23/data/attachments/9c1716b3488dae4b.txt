@@ -1,0 +1,53 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 233
+
+{
+  "id": 374802734203623975,
+  "category": {
+    "id": 8347747765568714837,
+    "name": "school"
+  },
+  "name": "qa_e0b62868_becky",
+  "photoUrls": [
+    "https://picsum.photos/431/541"
+  ],
+  "tags": [
+    {
+      "id": 7858627562943125350,
+      "name": "qa_e0b62868_dd396233"
+    }
+  ]
+}
+
+<- 200 OK  (1 ms)
+date: Mon, 07 Dec 2026 20:15:49 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 374802734203623975,
+  "category": {
+    "id": 8347747765568714837,
+    "name": "school"
+  },
+  "name": "qa_e0b62868_becky",
+  "photoUrls": [
+    "https://picsum.photos/431/541"
+  ],
+  "tags": [
+    {
+      "id": 7858627562943125350,
+      "name": "qa_e0b62868_dd396233"
+    }
+  ]
+}
