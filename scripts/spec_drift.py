@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT / "src") not in sys.path:  # running as a plain script without the package installed
@@ -54,7 +55,8 @@ EXIT_ERROR = 2
 HTTP_METHODS = ("get", "put", "post", "delete", "options", "head", "patch")
 
 Fetcher = Callable[[str], bytes]
-"""Return the body of a ``GET`` to the URL; raise :class:`FetchError` (or any exception) when it fails."""
+"""Return the body of a ``GET`` to the URL; raise :class:`FetchError` when it fails (any other exception is a
+bug and is not reported as "cannot fetch")."""
 
 
 class FetchError(Exception):
@@ -340,7 +342,7 @@ def check_served(label: str, url: str, pinned: Path, fetch: Fetcher) -> ServedRe
         return result
     try:
         raw = fetch(url)
-    except Exception as exc:  # any fetcher failure means "cannot fetch": exit 2
+    except FetchError as exc:
         result.error = f"cannot fetch {url}: {exc}"
         return result
     try:
@@ -401,7 +403,7 @@ def run(argv: Sequence[str] | None = None, *, fetch: Fetcher | None = None) -> i
 
     try:
         settings = load_settings("public" if args.public else args.env)
-    except Exception as exc:
+    except (ValueError, TypeError, OSError, yaml.YAMLError) as exc:  # unknown env; bad or unreadable config
         served = ServedResult("Served spec", args.spec_url or "?", local_spec, error=f"bad settings: {exc}")
     else:
         url: str = args.spec_url or settings.spec_url

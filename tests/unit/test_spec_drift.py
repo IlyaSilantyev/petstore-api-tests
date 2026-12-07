@@ -298,6 +298,23 @@ def test_fetch_failure_exits_2_and_says_why(openapi_dir: Path, tmp_path: Path) -
     assert "cannot fetch http://localhost:8080/api/swagger.json: ConnectError: connection refused" in summary
 
 
+def test_unknown_env_exits_2_with_bad_settings(openapi_dir: Path, tmp_path: Path) -> None:
+    fetch = serve(pinned())
+    code, summary = run(openapi_dir, tmp_path, fetch, "--env", "nope")
+    assert code == drift.EXIT_ERROR
+    assert "bad settings: unknown environment 'nope'" in summary
+    assert fetch.urls == []  # type: ignore[attr-defined]
+
+
+def test_a_fetcher_bug_is_not_reported_as_cannot_fetch(openapi_dir: Path, tmp_path: Path) -> None:
+    # M6.2 MIN-8: only FetchError means "cannot fetch"; anything else is a bug and propagates.
+    def broken(url: str) -> bytes:
+        raise KeyError("bug")
+
+    with pytest.raises(KeyError, match="bug"):
+        run(openapi_dir, tmp_path, broken)
+
+
 @pytest.mark.parametrize(
     ("body", "reason"),
     [(b"<html>not json</html>", "is not valid JSON"), (b"[1, 2]", "is not a JSON object (got list)")],
