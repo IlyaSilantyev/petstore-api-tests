@@ -1,18 +1,131 @@
 # petstore-api-tests
 
-API tests for the Swagger Petstore v2 API. Python, pytest, Schemathesis and Allure, run in GitHub Actions.
+Automated API tests for the [Swagger Petstore v2 API](https://petstore.swagger.io): Python, pytest, httpx,
+pydantic, Schemathesis and Allure, run in GitHub Actions. The suites gate against a local `swaggerapi/petstore`
+container (pinned by digest); the public site is only monitored, read-only.
 
-- Plan and roadmap: https://claude.ai/artifact/WL8G4CYMbQXRhaH8M5x9wB
-- Conventions for people and agents: [CLAUDE.md](CLAUDE.md)
+- Plan, scenario catalogue and roadmap: https://claude.ai/artifact/WL8G4CYMbQXRhaH8M5x9wB (mirrored in
+  [docs/test-plan-catalogue.md](docs/test-plan-catalogue.md))
+- Rules for people and agents: [CLAUDE.md](CLAUDE.md) (the 9 hard rules)
+- When something is red: [docs/runbook.md](docs/runbook.md)
+- Reports: https://ilyasilantyev.github.io/petstore-api-tests/
+
+## Prerequisites
+| Tool | Version | Needed for |
+| --- | --- | --- |
+| Python | 3.12 (`.python-version`; uv installs it if missing) | everything |
+| [uv](https://docs.astral.sh/uv/) | 0.11 or newer (CI pins 0.11.32) | everything |
+| GNU Make | any | the commands below |
+| Docker with Compose v2 | Engine 25+ | the suites (`make up`). On macOS, Docker Desktop or Colima (`colima start`). The image is `linux/amd64` only; the very first `make up` pulls it, and on Apple silicon (emulation) that first start can take 60–90 s. Later starts take a few seconds |
+| [k6](https://grafana.com/docs/k6/) | 2.x (optional) | `make load` only |
+| [gh](https://cli.github.com/) | optional | starting CI runs by hand |
 
 ## Quick start
 ```bash
-make install   # uv sync --locked + pre-commit hooks
-make verify    # lint, type check, framework unit tests
+git clone https://github.com/IlyaSilantyev/petstore-api-tests.git && cd petstore-api-tests
+make install      # uv sync --locked (creates .venv) + pre-commit hooks; about 40 s the first time
+make verify       # ruff, ruff format --check, mypy --strict, 775 framework unit tests; about 40 s, no Docker
+make up           # start the Petstore container on http://localhost:8080/api and wait until it is healthy
+make smoke        # 10 tests, about 2 s
+make regression   # everything except unit and contract: 111 passed, 64 xfailed, about 3 s
+make down         # stop the container and remove its data
+# optional, always last (it overwrites seed data): make up && make contract && make down   # about 20 s
 ```
-Running the suites against the system under test (`make up`, `make smoke`, `make down`) needs Docker.
-Run `make contract` last, or restart the container (`make down && make up`) before the other suites: contract
+If every `uv run` prints `VIRTUAL_ENV=… does not match the project environment path .venv and will be ignored`,
+another project's virtualenv is active in your shell: it is harmless; `deactivate` silences it.
+A green run looks like `111 passed, 64 xfailed`. The xfails are **known issues**: documented spec deviations whose
+tests are expected to fail (see [Known issues](#known-issues)). They are not failures.
+
+Run `make contract` **last**, or restart the container (`make down && make up`) before the other suites: contract
 fuzzing overwrites the container's seed data, which STO-07 reads (CI runs contract on its own runner).
+
+The Compose project is always named `petstore-api-tests` (`docker-compose.yml`), so every checkout or worktree on
+one machine shares the same container on port 8080, and `make down` in one stops it for all. Run the suites from
+one checkout at a time, or start a second container on another port and point the suites at it with
+`PETSTORE_BASE_URL` (see Variables below).
+
+## Commands
+Every command reads `ENV` (default `local`). People, agents and CI use the same targets.
+
+| Command | What it does |
+| --- | --- |
+| `make install` | `uv sync --locked` and the pre-commit hooks (ruff, mypy, gitleaks) |
+| `make verify` | Static checks and `tests/unit` (no SUT) |
+| `make up` / `make down` | Start (and wait for) / stop the local container (`docker-compose.yml`) |
+| `make smoke` | `-m smoke`; also writes the NFR-01 latency report (`reports/nfr/nfr-01.json`, soft) |
+| `make regression` | `-m "not unit and not contract"`: smoke, regression, negative, e2e and known-issue tests |
+| `make contract` | Schemathesis on all 20 operations, fixed seed, local only (CON-01) |
+| `make contract-explore` | Same with a random seed (or `CONTRACT_SEED=<n>` to replay); writes `reports/contract/findings.md`; findings never fail it |
+| `make coverage` | Coverage report from the last suite run (`reports/coverage/`); CI gates with `--fail-under-operations 100 --fail-under-responses 90` |
+| `make drift` | Compares the served spec with the pinned `openapi/swagger.json` and its checksums. `DRIFT_ARGS=--public` checks the public spec (one GET) |
+| `make load` | k6 load smoke (NFR-02): 5 users for 60 s, read-only, local only |
+| `make models` | Regenerate `src/petstore/models/` from the pinned spec (never edit them by hand) |
+| `make clean` | Remove `allure-results/`, `reports/` and caches |
+
+Variables:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ENV` | `local` | `local` or `public` (`config/<env>.yaml`) |
+| `WORKERS` | `1` | pytest-xdist workers. Keep 1 on one container: it answers 500 under parallel writes (DEV-27) |
+| `PYTEST_ARGS` | empty | Extra pytest options. CI uses `-W error::petstore.data.cleanup.CleanupWarning` |
+| `PETSTORE_BASE_URL` | from the config | Point the suites at another container, e.g. `http://localhost:18080/api` |
+| `PETSTORE_SPEC_URL` | `<base>/swagger.json` | Spec URL for `make drift` (`SPEC_URL=` overrides both) |
+| `RUN_ID` | random per run | Prefix for test data (`qa_<RUN_ID>_…`) |
+| `CONTRACT_SEED`, `CONTRACT_MAX_EXAMPLES` | random, 1000 | `make contract-explore` replay and size |
+| `PETSTORE_COVERAGE` | `1` | `0` turns the coverage recorder off |
+
+To run one file or test: `uv run pytest --env local -n 1 tests/store/test_store_inventory.py` (add
+`-k <part of the test name>` to narrow it). pytest-randomly shuffles the order and prints the seed:
+`--randomly-seed=<n>` reproduces an order, `-p no:randomly` turns shuffling off. Open a local Allure report with `allure serve allure-results` if
+you have the Allure CLI.
+
+## Environments
+| `ENV` | Target | What runs |
+| --- | --- | --- |
+| `local` | The container from `make up` (`config/local.yaml`) | Every suite. The only gating target |
+| `public` | https://petstore.swagger.io/v2 (`config/public.yaml`) | **Read-only smoke only.** Factories refuse to write and `writes` tests are skipped |
+
+Never fuzz or load-test the public site (CLAUDE.md rule 2): `make contract` and `make load` refuse any target
+other than a local host, and CI refuses `contract` or `regression` with `target=public`.
+
+## Layout
+| Path | Contents |
+| --- | --- |
+| `src/petstore/client/` | API client layer. Tests never build URLs or call httpx directly |
+| `src/petstore/models/` | pydantic models generated from `openapi/swagger.json` |
+| `src/petstore/data/` | Factories and builders for unique data, constants, cleanup |
+| `src/petstore/utils/` | Polling, schema validation, known issues, preconditions, Allure, coverage, NFR |
+| `src/petstore/contract/` | The Schemathesis contract stage |
+| `tests/smoke`, `pet`, `store`, `user`, `e2e`, `contract` | The suites; `tests/unit/` tests the framework itself |
+| `config/` | Environment configs, Allure categories |
+| `openapi/` | The pinned spec and its checksums |
+| `perf/k6/` | NFR-02 load smoke |
+| `scripts/` | Coverage, spec drift, CI helpers, model generation |
+| `docs/` | Catalogue mirror, test-case specs, known deviations, traceability matrix, briefs, progress |
+
+## Writing a test
+1. Find the scenario in [docs/test-plan-catalogue.md](docs/test-plan-catalogue.md) and its spec in
+   [docs/test-cases/](docs/test-cases/). Every test carries its catalogue ID and a suite marker:
+   `@allure.id("PET-01")`, `@pytest.mark.regression` (or `smoke`, `negative`, `contract`, `e2e`).
+2. Create data through fixtures and factories (`pet_factory`, `user_factory`, …); they clean up even on failure.
+   Never use fixed IDs or `time.sleep` (use `poll_until`).
+3. Call the API only through the `api` fixture, and validate every response body: `result.validate()`.
+4. Follow [docs/test-writing-guide.md](docs/test-writing-guide.md) and the hard rules in [CLAUDE.md](CLAUDE.md).
+   `make verify` enforces most of them (ruff bans `time.sleep` and direct httpx use in tests).
+
+## Known issues
+The Petstore deviates from its own spec in 28 documented ways, listed in
+[docs/known-deviations.md](docs/known-deviations.md) (each with a GitHub issue and a quarterly review date).
+
+- A test that hits a deviation is marked `@known_issue("DEV-xx")`: a **strict** xfail. It fails as expected today;
+  if the server starts behaving per spec, it XPASSes and the run fails, so the deviation gets rechecked.
+- `@deviation_link("DEV-xx")` only links a test to a deviation it works around.
+- Only the deviation assertion may raise `AssertionError`. Preconditions use `expect_status()`, so an unrelated
+  failure is not absorbed by the known issue.
+- An unstable test is fixed or moved to `known_issue` with a ticket within one day (quarantine policy). Never assert
+  the buggy behaviour as if it were correct.
+- `scripts/deviation_marks.py --check` (run by a unit test in `make verify`) keeps the deviations doc in step with the marks.
 
 ## CI
 `.github/workflows/tests.yml` runs on every pull request to `main`, on every push to `main`, and on demand.
