@@ -1,0 +1,1 @@
+{"total":2,"items":[{"uid":"fb5b140fc140458f000aaac9b49c56a0","name":"Test defect","statistic":{"failed":1,"broken":0,"skipped":0,"passed":0,"unknown":0,"total":1}},{"uid":"09e092cf82a68a26ea28cfcff965b7e5","name":"Known issue (documented deviation)","statistic":{"failed":0,"broken":0,"skipped":64,"passed":0,"unknown":0,"total":64}}]}
