@@ -1,4 +1,8 @@
 # Shared setup for .github/workflows/tests.yml and nightly.yml (M5.2). Run actions/checkout first.
+# Token exposure (M6.2 MIN-5, accepted): astral-sh/setup-uv receives github.token through its default
+# `github-token` input (for its GitHub requests). Accepted because the action is pinned by SHA and only
+# jobs with the workflow's read-only token use this setup: tests/unit/test_workflows.py fails if a job that uses
+# it gets `contents: write` or `issues: write`.
 name: Set up uv and the project
 description: >-
   uv 0.11.32 (same as local) with Python 3.12 and the uv cache, then `uv sync --locked`, so a uv.lock that is out

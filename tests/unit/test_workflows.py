@@ -360,3 +360,25 @@ def test_no_stage_wipes_the_allure_results_of_an_earlier_stage(workflow: str) ->
         assert clears[0] < stages[0], f"{name}: allure-results/ is cleared after a pytest stage"
         assert "if" not in job["steps"][clears[0]]
     assert pytest_jobs == (2 if workflow == "tests.yml" else 3)
+
+
+# Token exposure to third-party actions (M6.2 MIN-5, accepted and recorded)
+
+WRITE_SCOPES = {"contents", "issues"}
+
+
+@pytest.mark.parametrize("workflow", ["tests.yml", "nightly.yml"])
+def test_setup_project_never_runs_in_a_job_with_write_permissions(workflow: str) -> None:
+    # setup-uv gets github.token through its default `github-token` input; it must only ever be a read token.
+    doc = load(WORKFLOWS / workflow)
+    assert doc["permissions"] == {"contents": "read"}
+    users = 0
+    for name, job in doc["jobs"].items():
+        if not any(step.get("uses") == "./.github/actions/setup-project" for step in job.get("steps", [])):
+            continue
+        users += 1
+        permissions = job.get("permissions", {})
+        assert permissions != "write-all", name
+        writes = {scope for scope in WRITE_SCOPES if permissions.get(scope) == "write"}
+        assert writes == set(), f"{name}: uses setup-project with {sorted(writes)}: write"
+    assert users >= 3

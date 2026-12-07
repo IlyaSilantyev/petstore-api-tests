@@ -4,6 +4,9 @@
 # Upgrade: change both values together. The checksum is the release asset's `digest` from
 #   gh api repos/allure-framework/allure2/releases/tags/<version> --jq '.assets[] | select(.name|endswith(".zip"))'
 # confirmed by `sha256sum` of the downloaded zip.
+# Token exposure (M6.2 MIN-5, accepted): actions/setup-java receives github.token through its default `token`
+# input, and here it runs in the `publish` jobs, which have `contents: write`. Accepted: the action is pinned by
+# SHA, the job runs no test code, and its only write is the gh-pages push.
 name: Set up the Allure 2 CLI
 description: Temurin 21 and the Allure 2 CLI zip of a pinned version with a verified SHA-256.
 runs:
