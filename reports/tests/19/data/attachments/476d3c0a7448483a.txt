@@ -1,0 +1,55 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 249
+
+{
+  "id": 66720451922024614,
+  "category": {
+    "id": 2112452190003379229,
+    "name": "lead"
+  },
+  "name": "qa_e3318e40_brenda",
+  "photoUrls": [
+    "https://picsum.photos/592/373"
+  ],
+  "tags": [
+    {
+      "id": 3106699149681498921,
+      "name": "qa_e3318e40_3d3ee28b"
+    }
+  ],
+  "status": "sold"
+}
+
+<- 200 OK  (1 ms)
+date: Mon, 07 Dec 2026 11:22:52 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 66720451922024614,
+  "category": {
+    "id": 2112452190003379229,
+    "name": "lead"
+  },
+  "name": "qa_e3318e40_brenda",
+  "photoUrls": [
+    "https://picsum.photos/592/373"
+  ],
+  "tags": [
+    {
+      "id": 3106699149681498921,
+      "name": "qa_e3318e40_3d3ee28b"
+    }
+  ],
+  "status": "sold"
+}
