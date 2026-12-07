@@ -24,12 +24,13 @@ from schemathesis.core.failures import Failure, FailureGroup
 
 from petstore.contract.checks import CHECKS
 from petstore.contract.created import Created, created_resources
-from petstore.contract.findings import Finding
+from petstore.contract.findings import NEW, Finding
 from petstore.contract.guard import ensure_fuzzing_target
 from petstore.contract.known import FIXED_KNOWN_ISSUES
 from petstore.contract.profile import load_profile
 from petstore.errors import ContractError
 from petstore.utils.attachments import mask_body
+from petstore.utils.known_issues import load_deviations
 from petstore.utils.spec import SPEC_PATH
 
 if TYPE_CHECKING:
@@ -132,6 +133,36 @@ def findings_of(error: BaseException) -> list[Finding]:
     if isinstance(error, BaseExceptionGroup):
         return [finding for inner in error.exceptions for finding in findings_of(inner)]
     return []
+
+
+def explored_known_issue(error: BaseException) -> str | None:
+    """The xfail reason for an explore failure that only reproduces documented deviations, else ``None``.
+
+    Explore never marks items ``known_issue`` (a random seed may or may not hit a deviation, so a strict xfail
+    would flake); ``tests/contract/conftest.py`` instead reports such an item as xfailed **after** it ran, so
+    Allure files it under "Known issue" rather than as a failure. It qualifies only when every exception in
+    ``error`` (one, or Hypothesis' group) carries findings and every finding is classified as a DEV: a ``NEW``
+    finding, or any other error, returns ``None`` and the item stays failed. The reason starts with
+    ``DEV-nn: <title> (<ticket>)``, the form the "Known issue" category and ``known_issue()`` use.
+    """
+    leaves = _leaves(error)
+    if not leaves or not all(isinstance(leaf, _Findings) and leaf.findings for leaf in leaves):
+        return None
+    dev_ids = sorted({finding.classification for finding in findings_of(error)})
+    if NEW in dev_ids:
+        return None
+    deviations = load_deviations()
+    if not all(dev_id in deviations for dev_id in dev_ids):
+        return None
+    return "; ".join(
+        f"{dev_id}: {deviations[dev_id].title} ({deviations[dev_id].ticket_url})" for dev_id in dev_ids
+    )
+
+
+def _leaves(error: BaseException) -> list[BaseException]:
+    if isinstance(error, BaseExceptionGroup):
+        return [leaf for inner in error.exceptions for leaf in _leaves(inner)]
+    return [error]
 
 
 def to_finding(case: Case, response: Response, failure: Failure, base_url: str) -> Finding:

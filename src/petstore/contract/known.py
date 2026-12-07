@@ -2,9 +2,12 @@
 
 ``tests/contract/conftest.py`` marks these items ``known_issue(DEV)`` (a strict xfail) in the fixed stage
 only; the explore stage never marks anything (a random seed may or may not hit a deviation, so a strict xfail
-would flake). An operation is listed only when the fixed seed fails on it in every run, with that DEV and
-nothing else: :func:`petstore.contract.runner.call_and_check` turns any other failure on a listed operation
-into a non-assertion error, so the strict xfail cannot absorb something new.
+would flake). Instead, an explore item whose findings are all classified DEVs is reported as xfailed after it
+ran (:func:`petstore.contract.runner.explored_known_issue`).
+
+An operation is listed only when the fixed seed fails on it in every run, with that DEV and nothing else:
+:func:`petstore.contract.runner.call_and_check` turns any other failure on a listed operation into a
+non-assertion error, so the strict xfail cannot absorb something new.
 """
 
 from __future__ import annotations
