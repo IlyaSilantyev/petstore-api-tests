@@ -1,0 +1,55 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 253
+
+{
+  "id": 2702704311138487068,
+  "category": {
+    "id": 8776011040951960966,
+    "name": "road"
+  },
+  "name": "qa_2c9620bf_kenneth",
+  "photoUrls": [
+    "https://dummyimage.com/343x235"
+  ],
+  "tags": [
+    {
+      "id": 6756085788959559709,
+      "name": "qa_2c9620bf_ef984fb5"
+    }
+  ],
+  "status": "sold"
+}
+
+<- 200 OK  (2 ms)
+date: Mon, 07 Dec 2026 14:46:10 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 2702704311138487068,
+  "category": {
+    "id": 8776011040951960966,
+    "name": "road"
+  },
+  "name": "qa_2c9620bf_kenneth",
+  "photoUrls": [
+    "https://dummyimage.com/343x235"
+  ],
+  "tags": [
+    {
+      "id": 6756085788959559709,
+      "name": "qa_2c9620bf_ef984fb5"
+    }
+  ],
+  "status": "sold"
+}
