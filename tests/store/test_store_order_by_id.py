@@ -20,8 +20,12 @@ def test_get_seed_order_at_boundary(api: PetstoreClient, order_id: int) -> None:
     # Orders 1 and 10 are the local image's seed orders; tests never create them (rule 5, P-04).
     result = api.store.get_order_by_id(order_id)
 
-    assert result.status == 200, result
-    assert result.validate().parse().id == order_id
+    seed_hint = (
+        f"seed order {order_id} is missing or changed: `make contract` (fuzzing) may have overwritten the "
+        "container's seed data; run contract last or restart the container (make down && make up)"
+    )
+    assert result.status == 200, f"{result}: {seed_hint}"
+    assert result.validate().parse().id == order_id, seed_hint
 
 
 @allure.id("STO-07")
