@@ -10,6 +10,7 @@ from petstore.client import PetstoreClient
 from petstore.data import PetFactory
 from petstore.models import PetStatus
 from petstore.utils.known_issues import known_issue
+from petstore.utils.preconditions import expect_status
 
 pytestmark = [allure.feature("Pet")]
 
@@ -56,8 +57,8 @@ def test_find_pets_by_several_statuses(
 
     result = api.pet.find_pets_by_status([status.value for status in statuses])
 
-    assert result.status == 200, result
-    found = result.validate().parse()
+    # Precondition (MAJ-2): a 200 with a valid body; the deviation is in its content (DEV-20).
+    found = expect_status(result, 200, validate=True).parse()
     assert {item.status for item in found} <= set(statuses)
     for pet in pets:
         assert pet in found, f"pet {pet.id} ({pet.status}) missing from the union"

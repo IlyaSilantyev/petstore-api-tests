@@ -16,7 +16,8 @@ It applies three marks:
   ``UndocumentedResponse`` from ``validate()`` (a ``petstore.errors.ContractError``, M3.1b) are not
   assertion errors, so they fail the test instead of being counted as the known issue. A
   ``SchemaViolation`` is an ``AssertionError`` and does count. So a known-issue test asserts the status first,
-  then calls ``validate()``;
+  then calls ``validate()``; a precondition before the deviation step uses
+  :func:`petstore.utils.preconditions.expect_status`, never a plain ``assert`` (M6.2 MAJ-2);
 - an Allure ``issue`` link to the ticket.
 
 ``deviation_link("DEV-01")`` is the link-only variant: just the Allure ``issue`` link, with no marker and

@@ -35,6 +35,13 @@ a factory failure raises `PreconditionFailed` / `CreateFailed`, which are **not*
 - In a known-issue test, assert the status first, then call `validate()`. A status that neither the spec nor an
   override documents raises `UndocumentedResponse`, which is not an `AssertionError` (M3.1b, Q-17): the test
   then **fails** instead of xfailing, because the server changed to something no DEV describes.
+- Every **precondition** that comes before the deviation step uses
+  `expect_status(result, 200)` from `petstore.utils.preconditions` (M6.2 MAJ-2), never a plain `assert`. The
+  xfail is `raises=AssertionError`, so a plain-`assert` precondition that fails (a login answering 500, say) would
+  be counted as the known issue. `expect_status` raises `petstore.errors.PreconditionFailed` (not an
+  `AssertionError`), with the result and its masked body in the message, so the test **fails**. Pass
+  `validate=True` when the precondition response's body must also match the spec (a schema failure then fails
+  the test too). Never use it for the deviation step itself: that one stays a plain assertion.
 - Where a DEV's "Test impact" says "link, not known_issue", assert the real behaviour and add
   `@deviation_link("DEV-xx")`.
 
@@ -63,7 +70,8 @@ def test_login_flow_and_headers(api: PetstoreClient, user_factory: UserFactory) 
 @known_issue("DEV-23")
 def test_login_body_is_a_string(api: PetstoreClient, user_factory: UserFactory) -> None:
     user = user_factory()
-    api.user.login_user(user.username, user.password).validate()
+    result = expect_status(api.user.login_user(user.username, user.password), 200)  # precondition
+    result.validate()  # the deviation step
 ```
 
 Only the login response skips `validate()`, always with the comment and the `deviation_link("DEV-23")`.
