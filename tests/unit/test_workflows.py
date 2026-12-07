@@ -382,3 +382,31 @@ def test_setup_project_never_runs_in_a_job_with_write_permissions(workflow: str)
         writes = {scope for scope in WRITE_SCOPES if permissions.get(scope) == "write"}
         assert writes == set(), f"{name}: uses setup-project with {sorted(writes)}: write"
     assert users >= 3
+
+
+# Supply-chain pins outside the workflows (M6.2 MIN-6, NIT-5)
+
+
+def test_runner_image_precommit_and_compose_are_pinned_and_locked() -> None:
+    uv_version = load(SETUP_ACTION)["runs"]["steps"][0]["with"]["version"]
+    dockerfile = (ROOT / "docker" / "tests.Dockerfile").read_text(encoding="utf-8")
+    froms = re.findall(r"^FROM (\S+)", dockerfile, re.M)
+    assert len(froms) == 1
+    assert re.fullmatch(
+        rf"ghcr\.io/astral-sh/uv:{re.escape(uv_version)}-python3\.12-[\w-]+@sha256:[0-9a-f]{{64}}", froms[0]
+    ), froms[0]
+    precommit = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
+    remote = [repo for repo in precommit["repos"] if repo["repo"] != "local"]
+    assert remote
+    for repo in remote:
+        assert re.fullmatch(r"[0-9a-f]{40}", repo["rev"]), (
+            f"{repo['repo']}: rev {repo['rev']} is not a commit SHA"
+        )
+    assert re.search(
+        r"rev: [0-9a-f]{40}  # frozen: v\d+\.\d+\.\d+$", (ROOT / ".pre-commit-config.yaml").read_text(), re.M
+    )
+    compose = load(ROOT / "docker-compose.yml")
+    assert "uv sync --locked" in compose["services"]["tests"]["command"][-1]
+    assert "--frozen" not in (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    assert re.search(r"^install:\n\tuv sync --locked$", makefile, re.M)

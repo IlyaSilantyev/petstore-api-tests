@@ -41,7 +41,8 @@ services:
       - .:/workspace
       # Report folders land in the host workspace through the bind mount above.
       - uv-cache:/root/.cache/uv
-    command: ["sh", "-c", "uv sync --frozen && make smoke"]
+    # --locked, as in CI: a uv.lock that is out of date with pyproject.toml fails instead of being used.
+    command: ["sh", "-c", "uv sync --locked && make smoke"]
 
 volumes:
   uv-cache:

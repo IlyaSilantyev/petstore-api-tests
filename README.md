@@ -7,7 +7,7 @@ API tests for the Swagger Petstore v2 API. Python, pytest, Schemathesis and Allu
 
 ## Quick start
 ```bash
-make install   # uv sync + pre-commit hooks
+make install   # uv sync --locked + pre-commit hooks
 make verify    # lint, type check, framework unit tests
 ```
 Running the suites against the system under test (`make up`, `make smoke`, `make down`) needs Docker.

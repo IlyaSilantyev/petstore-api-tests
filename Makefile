@@ -12,7 +12,7 @@ PYTEST = uv run pytest --env $(ENV) -n $(WORKERS) --alluredir=allure-results --j
 .PHONY: install verify lint typecheck unit models up down smoke regression contract contract-explore coverage drift clean
 
 install:
-	uv sync
+	uv sync --locked
 	uv run pre-commit install
 
 verify: lint typecheck unit
