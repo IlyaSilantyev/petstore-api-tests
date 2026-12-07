@@ -5,7 +5,7 @@ override wins over the default, ``None`` clears an optional field, and an unknow
 (the models ignore unknown keys, so a typo would otherwise pass silently). Overrides are validated by the
 model, so invalid data (e.g. ``status="bogus"``) must be sent as a plain mapping instead::
 
-    pet = build_pet(status=PetStatus.sold)
+    pet = build_pet(status=PetStatus.sold, tags=[new_tag(), new_tag("extra")])
     order = build_order(pet.id, quantity=3)
     user = build_user(first_name="Ann")
 """
@@ -34,10 +34,17 @@ def build_pet(**overrides: Any) -> Pet:
         "category": Category(id=new_id(), name=_faker.word()),
         "name": f"qa_{run_id()}_{_faker.first_name().lower()}",
         "photo_urls": [_faker.image_url()],
-        "tags": [Tag(id=new_id(), name=f"qa_{run_id()}_{secrets.token_hex(4)}")],
+        "tags": [new_tag()],
         "status": PetStatus.available,
     }
     return _build(Pet, defaults, overrides)
+
+
+def new_tag(label: str | None = None) -> Tag:
+    """A Tag with a random ID and a name unique to this run: ``qa_<RUN_ID>_<hex8>``, or
+    ``qa_<RUN_ID>_<label>_<hex8>`` with ``label``."""
+    infix = f"{label}_" if label else ""
+    return Tag(id=new_id(), name=f"qa_{run_id()}_{infix}{secrets.token_hex(4)}")
 
 
 def build_order(pet_id: int | None, **overrides: Any) -> Order:

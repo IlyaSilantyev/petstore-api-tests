@@ -1,6 +1,6 @@
 """Test data unique to each run: IDs, builders of unsent models, API factories and cleanup (rule 5)."""
 
-from petstore.data.builders import build_order, build_pet, build_user
+from petstore.data.builders import build_order, build_pet, build_user, new_tag
 from petstore.data.cleanup import CleanupFailure, CleanupRegistry, CleanupWarning
 from petstore.data.factories import (
     CreateFailed,
@@ -29,6 +29,7 @@ __all__ = [
     "build_pet",
     "build_user",
     "new_id",
+    "new_tag",
     "new_username",
     "run_id",
 ]

@@ -15,13 +15,14 @@ import secrets
 import uuid
 from typing import Final
 
+from petstore.data.constants import K
+
 RUN_ID_ENV: Final = "RUN_ID"
 """Set by CI (any value matching :data:`RUN_ID_PATTERN`, case-insensitive)."""
 XDIST_UID_ENV: Final = "PYTEST_XDIST_TESTRUNUID"
 """Set by pytest-xdist on every worker to the controller's ``testrun_uid`` (the same value on all workers)."""
 RUN_ID_PATTERN: Final = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 """Lowercase letters, digits and ``-``, 1..32 characters: safe in a username and in a URL path."""
-INT64_MAX: Final = 2**63 - 1
 
 
 class InvalidRunIdError(ValueError):
@@ -58,7 +59,7 @@ def run_id() -> str:
 
 def new_id() -> int:
     """A random positive int64 in ``1 .. 2**63 - 1`` (cryptographic RNG, independent of any seed)."""
-    return secrets.randbelow(INT64_MAX) + 1
+    return secrets.randbelow(K.INT64_MAX) + 1
 
 
 def new_username() -> str:
