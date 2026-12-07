@@ -46,6 +46,8 @@ def test_place_order(
 @allure.story("deleteOrder")
 @allure.title("Delete an order, then get it")
 @deviation_link("DEV-05")
+# Reads back an order with a random 64-bit id: works only because orderId 1..10 is not enforced (DEV-13).
+@deviation_link("DEV-13")
 def test_delete_order_then_get(api: PetstoreClient, order_factory: OrderFactory) -> None:
     order = order_factory()  # registered for cleanup; a 404 at teardown counts as already gone
     assert order.id is not None

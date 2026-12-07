@@ -29,7 +29,7 @@ GitHub issue (label `deviation` plus its class); review dates are quarterly.
 | DEV-10 | `$ref` sibling `xml` in Pet.tags.items | spec defect | PET-03 | [#13](https://github.com/IlyaSilantyev/petstore-api-tests/issues/13) |
 | DEV-11 | Documented security (api_key, petstore_auth) is not enforced | accept as known issue | PET-21, STO-11 | [#14](https://github.com/IlyaSilantyev/petstore-api-tests/issues/14) |
 | DEV-12 | 11 operations have no description | accept as known issue | none | [#15](https://github.com/IlyaSilantyev/petstore-api-tests/issues/15) |
-| DEV-13 | orderId documented as 1..10; not enforced, and contradicts placeOrder | spec defect | STO-03, STO-07, STO-08, E2E-01 | [#16](https://github.com/IlyaSilantyev/petstore-api-tests/issues/16) |
+| DEV-13 | orderId documented as 1..10; not enforced, and contradicts placeOrder | spec defect | STO-03, STO-04, STO-07, STO-08, STO-09, E2E-01, E2E-02 | [#16](https://github.com/IlyaSilantyev/petstore-api-tests/issues/16) |
 | DEV-14 | Non-numeric or overflowing path IDs return 404 with a Java exception, not 400 | product defect | PET-16, STO-08, STO-10, PET-27, PET-28 | [#17](https://github.com/IlyaSilantyev/petstore-api-tests/issues/17) |
 | DEV-15 | PUT /pet creates the pet when it does not exist (no 404) | product defect | PET-08 | [#18](https://github.com/IlyaSilantyev/petstore-api-tests/issues/18) |
 | DEV-16 | Wrong-typed JSON fields return 500 | product defect | PET-05, PET-09, PET-25, STO-05, STO-06, USR-02, USR-14 | [#19](https://github.com/IlyaSilantyev/petstore-api-tests/issues/19) |
@@ -185,7 +185,7 @@ Counts: 28 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the o
 - Ticket: [#15](https://github.com/IlyaSilantyev/petstore-api-tests/issues/15)        - Review date: 2027-03-03
 
 ### DEV-13: orderId documented as 1..10; not enforced, and contradicts placeOrder
-- Operation: GET /store/order/{orderId}        - Scenario IDs: STO-03, STO-07, STO-08, E2E-01
+- Operation: GET /store/order/{orderId}        - Scenario IDs: STO-03, STO-04, STO-07, STO-08, STO-09, E2E-01, E2E-02
 - Spec says: `minimum: 1, maximum: 10`, "Other values will generate exceptions"; 400 "Invalid ID supplied"
 - Actual (local): 1 and 10 (seed orders) → 200; 0, -1, 11 → `404 Order not found` (no 400, no exception);
   an order created with a random 64-bit id → 200 on GET

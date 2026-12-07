@@ -47,10 +47,10 @@ def serve(body: bytes | dict[str, Any]) -> Callable[[str], bytes]:
     raw = body if isinstance(body, bytes) else json.dumps(body).encode()
 
     def fetch(url: str) -> bytes:
-        fetch.urls.append(url)  # type: ignore[attr-defined]
+        fetch.urls.append(url)
         return raw
 
-    fetch.urls = []  # type: ignore[attr-defined]
+    fetch.urls = []
     return fetch
 
 
@@ -137,7 +137,7 @@ def test_identical_spec_exits_0_and_writes_summary(openapi_dir: Path, tmp_path: 
     fetch = serve((OPENAPI / "swagger.json").read_bytes())
     code, summary = run(openapi_dir, tmp_path, fetch, "--spec-url", "http://sut/api/swagger.json")
     assert code == drift.EXIT_OK
-    assert fetch.urls == ["http://sut/api/swagger.json"]  # type: ignore[attr-defined]
+    assert fetch.urls == ["http://sut/api/swagger.json"]
     assert "no drift (exit 0)" in summary
     assert "identical" in summary
 
@@ -146,7 +146,7 @@ def test_default_url_is_the_env_spec_url(openapi_dir: Path, tmp_path: Path) -> N
     fetch = serve(pinned())
     code, _ = run(openapi_dir, tmp_path, fetch)
     assert code == drift.EXIT_OK
-    assert fetch.urls == ["http://localhost:8080/api/swagger.json"]  # type: ignore[attr-defined]
+    assert fetch.urls == ["http://localhost:8080/api/swagger.json"]
 
 
 def test_url_follows_petstore_base_url(
@@ -157,7 +157,7 @@ def test_url_follows_petstore_base_url(
     fetch = serve(pinned())
     code, _ = run(openapi_dir, tmp_path, fetch)
     assert code == drift.EXIT_OK
-    assert fetch.urls == ["http://localhost:18095/api/swagger.json"]  # type: ignore[attr-defined]
+    assert fetch.urls == ["http://localhost:18095/api/swagger.json"]
 
 
 def test_petstore_spec_url_and_spec_url_argument_precedence(
@@ -168,7 +168,7 @@ def test_petstore_spec_url_and_spec_url_argument_precedence(
     fetch = serve(pinned())
     run(openapi_dir, tmp_path, fetch)
     run(openapi_dir, tmp_path, fetch, "--spec-url", "http://cli.test/swagger.json")
-    assert fetch.urls == [  # type: ignore[attr-defined]
+    assert fetch.urls == [
         "http://specs.test/swagger.json",
         "http://cli.test/swagger.json",
     ]
@@ -303,7 +303,7 @@ def test_unknown_env_exits_2_with_bad_settings(openapi_dir: Path, tmp_path: Path
     code, summary = run(openapi_dir, tmp_path, fetch, "--env", "nope")
     assert code == drift.EXIT_ERROR
     assert "bad settings: unknown environment 'nope'" in summary
-    assert fetch.urls == []  # type: ignore[attr-defined]
+    assert fetch.urls == []
 
 
 def test_a_fetcher_bug_is_not_reported_as_cannot_fetch(openapi_dir: Path, tmp_path: Path) -> None:
@@ -355,7 +355,7 @@ def test_public_compares_the_public_pin_with_one_get(openapi_dir: Path, tmp_path
     fetch = serve((OPENAPI / "swagger.public.json").read_bytes())
     code, summary = run(openapi_dir, tmp_path, fetch, "--public")
     assert code == drift.EXIT_OK
-    assert fetch.urls == ["https://petstore.swagger.io/v2/swagger.json"]  # type: ignore[attr-defined]
+    assert fetch.urls == ["https://petstore.swagger.io/v2/swagger.json"]
     assert "Public spec" in summary
     assert "swagger.public.json" in summary
 

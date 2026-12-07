@@ -118,6 +118,8 @@ def test_user_pet_order_inventory_flow(api: PetstoreClient, cleanup: CleanupRegi
 @allure.story("Pet sold out across resources")
 @allure.title("Pet sold out: order placed → pet set to sold → findByStatus=sold includes the pet")
 @deviation_link("DEV-02")
+# Reads back an order with a random 64-bit id: works only because orderId 1..10 is not enforced (DEV-13).
+@deviation_link("DEV-13")
 def test_pet_sold_out_flow(api: PetstoreClient, pet_factory: PetFactory, cleanup: CleanupRegistry) -> None:
     with allure.step("1. Given an available pet"):
         pet = pet_factory(status=PetStatus.available)
