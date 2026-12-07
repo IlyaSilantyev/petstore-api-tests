@@ -41,8 +41,9 @@ concurrency:
 env:
   # One xdist worker (DEV-27: the local Petstore answers 500 on collection reads during concurrent writes).
   WORKERS: "1"
-  # A failed cleanup fails the job; each pytest stage starts from an empty allure-results/.
-  PYTEST_ARGS: "-W error::petstore.data.cleanup.CleanupWarning --clean-alluredir"
+  # A failed cleanup fails the job. Pytest never cleans the results dir: the stages of one job share
+  # allure-results/ (M6.2 MAJ-1), cleared once by the job's "Clear allure-results/" step.
+  PYTEST_ARGS: "-W error::petstore.data.cleanup.CleanupWarning"
 
 defaults:
   run:
@@ -138,6 +139,11 @@ jobs:
         if: env.ENV == 'local'
         run: make up
 
+      # One allure-results/ per job, kept across its pytest stages: smoke writes the NFR-01 session result
+      # that a later stage must not wipe (M6.2 MAJ-1). The runner is fresh; this makes the start state explicit.
+      - name: Clear allure-results/
+        run: rm -rf allure-results
+
       # The remaining stages run even when an earlier one failed, so one run reports every result;
       # the job fails if any of them failed.
       - name: make smoke
@@ -222,6 +228,11 @@ jobs:
       - name: Start the Petstore container (make up)
         id: up
         run: make up
+
+      # One allure-results/ per job, kept across its pytest stages: smoke writes the NFR-01 session result
+      # that a later stage must not wipe (M6.2 MAJ-1). The runner is fresh; this makes the start state explicit.
+      - name: Clear allure-results/
+        run: rm -rf allure-results
 
       - name: make contract (fixed seed)
         run: scripts/ci-stage.sh contract make contract

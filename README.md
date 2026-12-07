@@ -15,7 +15,9 @@ Running the suites against the system under test (`make up`, `make smoke`, `make
 ## CI
 `.github/workflows/tests.yml` runs on every pull request to `main`, on every push to `main`, and on demand.
 Each job runs the same `make` targets as a local run, on `ubuntu-latest`, with `WORKERS=1` (DEV-27) and
-`PYTEST_ARGS="-W error::petstore.data.cleanup.CleanupWarning --clean-alluredir"`, so a failed cleanup fails the job.
+`PYTEST_ARGS="-W error::petstore.data.cleanup.CleanupWarning"`, so a failed cleanup fails the job. Each job clears
+`allure-results/` once, before its first pytest stage; its stages then add to it (smoke's NFR-01 session result
+reaches the report).
 Pass or fail comes from the exit codes of make and pytest; `known_issue` xfails are not failures.
 
 | Job | What it runs | Gating |

@@ -3,8 +3,9 @@ ENV ?= local
 # (DEV-27, https://github.com/IlyaSilantyev/petstore-api-tests/issues/35). Parallel runs return once each worker
 # gets its own container. Tests stay parallel-safe; override with e.g. `WORKERS=4 make smoke`.
 WORKERS ?= 1
-# Extra pytest options, empty by default. CI (.github/workflows/tests.yml, M5.1) sets
-# PYTEST_ARGS="-W error::petstore.data.cleanup.CleanupWarning --clean-alluredir" so a failed cleanup fails the job.
+# Extra pytest options, empty by default. CI (.github/workflows/tests.yml and nightly.yml) sets
+# PYTEST_ARGS="-W error::petstore.data.cleanup.CleanupWarning" so a failed cleanup fails the job. No
+# --clean-alluredir: the stages of one CI job share allure-results/ (smoke's NFR-01 result must survive, M6.2 MAJ-1).
 PYTEST_ARGS ?=
 PYTEST = uv run pytest --env $(ENV) -n $(WORKERS) --alluredir=allure-results --junitxml=reports/junit.xml $(PYTEST_ARGS)
 

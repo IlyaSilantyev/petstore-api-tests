@@ -332,3 +332,31 @@ def test_tests_yml_plan(
     assert code == 0
     names = ("api", "smoke", "regression", "contract", "load")
     assert outputs == {"env": target, **{n: str(n in expected.split()).lower() for n in names}}
+
+
+# One allure-results/ per job (M6.2 MAJ-1)
+
+PYTEST_STAGE = re.compile(r"\bmake (smoke|regression|contract|contract-explore)\b")
+
+
+@pytest.mark.parametrize("workflow", ["tests.yml", "nightly.yml"])
+def test_no_stage_wipes_the_allure_results_of_an_earlier_stage(workflow: str) -> None:
+    # --clean-alluredir in a later stage (regression) wiped NFR-01's session result written by smoke.
+    path = WORKFLOWS / workflow
+    doc = load(path)
+    assert doc["env"]["PYTEST_ARGS"] == "-W error::petstore.data.cleanup.CleanupWarning"
+    assert "--clean-alluredir" not in path.read_text(encoding="utf-8")
+    pytest_jobs = 0
+    for name, job in doc["jobs"].items():
+        runs = [step.get("run", "") for step in job.get("steps", [])]
+        stages = [i for i, run in enumerate(runs) if PYTEST_STAGE.search(run)]
+        clears = [i for i, run in enumerate(runs) if run == "rm -rf allure-results"]
+        if not stages:
+            assert clears == [], f"{name}: clears allure-results/ but runs no pytest stage"
+            continue
+        pytest_jobs += 1
+        # Exactly one clear, before the first pytest stage, and unconditional (default success()).
+        assert len(clears) == 1, f"{name}: {len(clears)} clear steps"
+        assert clears[0] < stages[0], f"{name}: allure-results/ is cleared after a pytest stage"
+        assert "if" not in job["steps"][clears[0]]
+    assert pytest_jobs == (2 if workflow == "tests.yml" else 3)

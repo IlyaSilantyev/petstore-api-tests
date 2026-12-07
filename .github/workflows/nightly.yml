@@ -45,8 +45,9 @@ concurrency:
 env:
   # One xdist worker (DEV-27: the local Petstore answers 500 on collection reads during concurrent writes).
   WORKERS: "1"
-  # A failed cleanup fails the job; each pytest stage starts from an empty allure-results/.
-  PYTEST_ARGS: "-W error::petstore.data.cleanup.CleanupWarning --clean-alluredir"
+  # A failed cleanup fails the job. Pytest never cleans the results dir: the stages of one job share
+  # allure-results/ (M6.2 MAJ-1), cleared once by the job's "Clear allure-results/" step.
+  PYTEST_ARGS: "-W error::petstore.data.cleanup.CleanupWarning"
 
 defaults:
   run:
@@ -137,6 +138,11 @@ jobs:
         id: up
         run: make up
 
+      # One allure-results/ per job, kept across its pytest stages: smoke writes the NFR-01 session result
+      # that a later stage must not wipe (M6.2 MAJ-1). The runner is fresh; this makes the start state explicit.
+      - name: Clear allure-results/
+        run: rm -rf allure-results
+
       # As in tests.yml: later stages run after a failed one, so one run reports every result; the job still fails.
       - name: make smoke
         id: smoke
@@ -219,6 +225,11 @@ jobs:
       - name: Start the Petstore container (make up)
         id: up
         run: make up
+
+      # One allure-results/ per job, kept across its pytest stages: smoke writes the NFR-01 session result
+      # that a later stage must not wipe (M6.2 MAJ-1). The runner is fresh; this makes the start state explicit.
+      - name: Clear allure-results/
+        run: rm -rf allure-results
 
       # The target maps pytest's exit 1 (findings) to success; any other failure (exit >= 2) fails the job.
       # The seed is random (CONTRACT_SEED unset) and printed: "contract stage: mode=explore seed=..." with replay.
@@ -342,6 +353,11 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-project
+
+      # One allure-results/ per job, kept across its pytest stages: smoke writes the NFR-01 session result
+      # that a later stage must not wipe (M6.2 MAJ-1). The runner is fresh; this makes the start state explicit.
+      - name: Clear allure-results/
+        run: rm -rf allure-results
 
       # Each check reports on its own (step continue-on-error keeps success() true, so drift runs after a failed
       # smoke but not after a failed setup); the result step below fails the job when either one did not pass.
