@@ -9,7 +9,7 @@ You build the shared core of the Petstore API test framework. Follow CLAUDE.md a
 
 Principles:
 - Small, typed, documented public APIs. Tests should read like the scenario specs.
-- One BaseClient (httpx) with config-driven base URL, logging, masked Allure attachments, and retries only on connection errors, 502, 503 and 504.
+- One BaseClient (httpx) with config-driven base URL, logging, masked Allure attachments, and retries only at the HTTP layer (CLAUDE.md rule 4): connection errors and 502, 503, 504 for every method, read errors for idempotent methods only.
 - Fixtures yield the created resources and always clean up.
 - `poll_until(condition, timeout, interval)` instead of sleeps.
 - Every helper has unit tests in `tests/unit/`.
