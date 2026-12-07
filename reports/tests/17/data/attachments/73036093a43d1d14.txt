@@ -1,0 +1,45 @@
+GET http://localhost:8080/api/pet/4245662568561410763  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+api_key: ***
+
+(empty body)
+
+<- 200 OK  (1 ms)
+date: Mon, 07 Dec 2026 11:10:02 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 4245662568561410763,
+  "category": {
+    "id": 2575498797963683650,
+    "name": "marriage"
+  },
+  "name": "qa_b0c5e4b9_stephen",
+  "photoUrls": [
+    "https://picsum.photos/1024/52"
+  ],
+  "tags": [
+    {
+      "id": 5420065292710659944,
+      "name": "qa_b0c5e4b9_e6f8997e"
+    },
+    {
+      "id": 4346928600881713904,
+      "name": "qa_b0c5e4b9_ad957c3a"
+    },
+    {
+      "id": 693136296010756252,
+      "name": "qa_b0c5e4b9_26b9557e"
+    }
+  ],
+  "status": "pending"
+}

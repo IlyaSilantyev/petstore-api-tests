@@ -1,0 +1,21 @@
+PUT http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/xml
+content-type: application/xml
+content-length: 339
+
+<Pet><id>2919880543470678754</id><category><id>4784993365046708122</id><name>qa_updated</name></category><name>qa_b0c5e4b9_renamed_d64e2e24</name><photoUrls><photoUrl>https://example.com/qa/updated.png</photoUrl></photoUrls><tags><tag><id>7369565530052081657</id><name>qa_b0c5e4b9_e6ae93b5</name></tag></tags><status>pending</status></Pet>
+
+<- 200 OK  (2 ms)
+date: Mon, 07 Dec 2026 11:10:02 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/xml
+content-length: 394
+server: Jetty(9.4.58.v20250814)
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Pet><category><id>4784993365046708122</id><name>qa_updated</name></category><id>2919880543470678754</id><name>qa_b0c5e4b9_renamed_d64e2e24</name><photoUrls><photoUrl>https://example.com/qa/updated.png</photoUrl></photoUrls><status>pending</status><tags><tag><id>7369565530052081657</id><name>qa_b0c5e4b9_e6ae93b5</name></tag></tags></Pet>
