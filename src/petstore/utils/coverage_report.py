@@ -308,10 +308,6 @@ class Thresholds:
     responses: float = 0.0
     """Against all 36 documented responses (the Test Plan denominator), never the reachable 34."""
 
-    @property
-    def any_enforced(self) -> bool:
-        return self.operations > 0 or self.responses > 0
-
 
 @dataclass(frozen=True, slots=True)
 class GateLine:
@@ -399,10 +395,6 @@ class CoverageReport:
         return sum(calls > 0 for _, calls in self.operations)
 
     @property
-    def operations_percent(self) -> float:
-        return _percent(self.operations_covered, self.operations_total)
-
-    @property
     def responses_total(self) -> int:
         return len(self.responses)
 
@@ -422,10 +414,6 @@ class CoverageReport:
         return sum(row.covered for row in self.responses)
 
     @property
-    def responses_percent(self) -> float:
-        return _percent(self.responses_covered, self.responses_total)
-
-    @property
     def reachable_total(self) -> int:
         return sum(row.unreachable is None for row in self.responses)
 
@@ -434,20 +422,12 @@ class CoverageReport:
         return sum(row.covered and row.unreachable is None for row in self.responses)
 
     @property
-    def reachable_percent(self) -> float:
-        return _percent(self.reachable_covered, self.reachable_total)
-
-    @property
     def parameters_total(self) -> int:
         return sum(len(row.params) for row in self.parameters)
 
     @property
     def parameters_covered(self) -> int:
         return sum(row.covered for row in self.parameters)
-
-    @property
-    def parameters_percent(self) -> float:
-        return _percent(self.parameters_covered, self.parameters_total)
 
     @property
     def accepted_count(self) -> int:
