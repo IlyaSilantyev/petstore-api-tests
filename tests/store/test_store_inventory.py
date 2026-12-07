@@ -73,6 +73,7 @@ def test_inventory_api_key(api: PetstoreClient, settings: Settings, key_row: str
 @allure.id("STO-12")
 @allure.title("GET /store/inventory with `Accept: application/xml` → 406")
 @pytest.mark.negative
+@deviation_link("DEV-09")
 def test_inventory_accept_xml_is_not_acceptable(api: PetstoreClient) -> None:
     result = api.store.get_inventory(accept=XML)
 
