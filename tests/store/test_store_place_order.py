@@ -53,6 +53,8 @@ _SHIP_OFFSET = "2026-12-02T12:00:00.000+02:00"
 
 @allure.id("STO-04")
 @allure.title("shipDate formats x complete (pairwise)")
+# Reads back an order with a random 64-bit id: works only because orderId 1..10 is not enforced (DEV-13).
+@deviation_link("DEV-13")
 @pytest.mark.regression
 @pytest.mark.writes
 @pytest.mark.parametrize(
