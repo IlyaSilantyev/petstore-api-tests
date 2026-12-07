@@ -20,6 +20,7 @@ CI runs in GitHub Actions (`.github/workflows/`); Allure reports publish to GitH
 - `src/petstore/models/`: pydantic models generated from `openapi/swagger.json`. Never edit them by hand.
 - `src/petstore/data/`: factories that produce data unique to each run.
 - `src/petstore/utils/`: polling, schema validation, Allure attachments, coverage recorder.
+- `src/petstore/contract/`: the Schemathesis contract stage (guard, checks, runner, findings).
 - `tests/<suite>/`: pytest tests. `tests/unit/` tests the framework itself.
 - `docs/`: traceability matrix, known deviations, test-case specs, briefs, progress.
 

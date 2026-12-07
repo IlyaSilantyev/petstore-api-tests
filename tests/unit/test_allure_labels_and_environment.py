@@ -149,9 +149,9 @@ def test_wired_labels_and_environment(tmp_path: Path) -> None:
 
 
 def test_clean_alluredir_with_xdist_keeps_environment_and_categories(tmp_path: Path) -> None:
-    """CI runs ``-n 1 --clean-alluredir`` (M5.1). Each xdist worker's allure-pytest cleans the directory when
-    it starts, after the controller's session start wrote the two files; the controller writes them again at
-    session finish (found in M5.3: the CI artifacts had neither file)."""
+    """CI ran ``-n 1 --clean-alluredir`` until M6.2b; a local run may still. Each xdist worker's allure-pytest
+    cleans the directory when it starts, after the controller's session start wrote the two files; the
+    controller writes them again at session finish (found in M5.3: the CI artifacts had neither file)."""
     (tmp_path / "suite").mkdir()
     (tmp_path / "suite" / "test_suite.py").write_text(textwrap.dedent(SUITE_MODULE))
     results = tmp_path / "ar"

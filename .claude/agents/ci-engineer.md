@@ -12,7 +12,7 @@ You own the environments and the CI/CD pipeline. Follow CLAUDE.md.
 - `.github/workflows/nightly.yml`: cron on local (full + contract with a random seed) plus a non-gating smoke run against the public site.
 - `workflow_dispatch` inputs `target` (local/public) and `suite` (smoke/regression/contract/full) on both workflows, so `gh workflow run tests.yml -f target=public -f suite=smoke` starts a run remotely.
 - Allure: generate the report with history and publish it to GitHub Pages (`gh-pages` branch). Keep the last 20 runs of history.
-- Pin third-party actions to a full commit SHA. Use least-privilege `permissions:`. Set `concurrency` so a new run on the same ref cancels the old one.
+- Pin third-party actions to a full commit SHA. Use least-privilege `permissions:`. Set `concurrency` per event and ref: only a new pull-request run cancels the old one; runs on main always finish.
 - Refer to secrets only by name (`${{ secrets.NAME }}`). Never ask for, print or store secret values. A human creates them.
 
 Done = workflows green on a PR, a remote `gh workflow run` succeeds, the Allure report is reachable on Pages, `make verify` passes, and `docs/progress/<step>.md` lists the run URLs.

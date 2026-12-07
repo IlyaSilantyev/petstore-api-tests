@@ -3,15 +3,16 @@ ENV ?= local
 # (DEV-27, https://github.com/IlyaSilantyev/petstore-api-tests/issues/35). Parallel runs return once each worker
 # gets its own container. Tests stay parallel-safe; override with e.g. `WORKERS=4 make smoke`.
 WORKERS ?= 1
-# Extra pytest options, empty by default. CI (.github/workflows/tests.yml, M5.1) sets
-# PYTEST_ARGS="-W error::petstore.data.cleanup.CleanupWarning --clean-alluredir" so a failed cleanup fails the job.
+# Extra pytest options, empty by default. CI (.github/workflows/tests.yml and nightly.yml) sets
+# PYTEST_ARGS="-W error::petstore.data.cleanup.CleanupWarning" so a failed cleanup fails the job. No
+# --clean-alluredir: the stages of one CI job share allure-results/ (smoke's NFR-01 result must survive, M6.2 MAJ-1).
 PYTEST_ARGS ?=
 PYTEST = uv run pytest --env $(ENV) -n $(WORKERS) --alluredir=allure-results --junitxml=reports/junit.xml $(PYTEST_ARGS)
 
 .PHONY: install verify lint typecheck unit models up down smoke regression contract contract-explore coverage drift clean
 
 install:
-	uv sync
+	uv sync --locked
 	uv run pre-commit install
 
 verify: lint typecheck unit
@@ -43,6 +44,8 @@ regression:
 
 # Contract stage (CON-01, M4.1): Schemathesis on all 20 operations, local only (allow_fuzzing; rule 2).
 # One process (-n 0: DEV-27, and the findings report is written in-process) in spec order (no pytest-randomly).
+# Run `make contract` last, or restart the container (`make down && make up`) before other suites: fuzzing
+# overwrites the seed data they read (STO-07 reads seed orders 1 and 10; M6.2 MIN-1).
 # `contract` is the gating fixed-seed stage; `contract-explore` uses CONTRACT_SEED or a random seed (printed),
 # writes reports/contract/findings.md and never fails the build on findings (exit 1); errors still fail it.
 CONTRACT_PYTEST = $(PYTEST) -n 0 -p no:randomly -m contract
@@ -59,7 +62,7 @@ contract-explore:
 coverage:
 	uv run python scripts/coverage_report.py
 
-# NFR-02 k6 load smoke, local only (perf/k6/run.sh refuses other targets). Non-gating in CI until M5.
+# NFR-02 k6 load smoke, local only (perf/k6/run.sh refuses other targets). Non-gating in CI (decided at G5).
 .PHONY: load
 load:
 	ENV=$(ENV) ./perf/k6/run.sh

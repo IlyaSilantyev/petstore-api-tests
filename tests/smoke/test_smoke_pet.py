@@ -1,13 +1,11 @@
 """Smoke: /pet. One happy path per catalogue ID; M3 adds the other variants of the same IDs."""
 
-import secrets
-
 import allure
 import pytest
 
 from petstore.client import PetstoreClient
-from petstore.data import CleanupRegistry, PetFactory, build_pet, new_id
-from petstore.models import PetStatus, Tag
+from petstore.data import CleanupRegistry, PetFactory, build_pet, new_tag
+from petstore.models import PetStatus
 from petstore.utils.known_issues import deviation_link
 
 pytestmark = [pytest.mark.smoke, allure.feature("Pet")]
@@ -65,8 +63,8 @@ def test_find_pets_by_status(api: PetstoreClient, pet_factory: PetFactory, statu
 @pytest.mark.writes
 @allure.story("findPetsByTags")
 @allure.title("Find pets by a tag unique to this test")
-def test_find_pets_by_tag(api: PetstoreClient, pet_factory: PetFactory, run_id: str) -> None:
-    tag = Tag(id=new_id(), name=f"qa_{run_id}_tag_{secrets.token_hex(4)}")
+def test_find_pets_by_tag(api: PetstoreClient, pet_factory: PetFactory) -> None:
+    tag = new_tag("tag")
     pet = pet_factory(tags=[tag])
 
     result = api.pet.find_pets_by_tags(tag.name)

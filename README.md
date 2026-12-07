@@ -7,15 +7,19 @@ API tests for the Swagger Petstore v2 API. Python, pytest, Schemathesis and Allu
 
 ## Quick start
 ```bash
-make install   # uv sync + pre-commit hooks
+make install   # uv sync --locked + pre-commit hooks
 make verify    # lint, type check, framework unit tests
 ```
 Running the suites against the system under test (`make up`, `make smoke`, `make down`) needs Docker.
+Run `make contract` last, or restart the container (`make down && make up`) before the other suites: contract
+fuzzing overwrites the container's seed data, which STO-07 reads (CI runs contract on its own runner).
 
 ## CI
 `.github/workflows/tests.yml` runs on every pull request to `main`, on every push to `main`, and on demand.
 Each job runs the same `make` targets as a local run, on `ubuntu-latest`, with `WORKERS=1` (DEV-27) and
-`PYTEST_ARGS="-W error::petstore.data.cleanup.CleanupWarning --clean-alluredir"`, so a failed cleanup fails the job.
+`PYTEST_ARGS="-W error::petstore.data.cleanup.CleanupWarning"`, so a failed cleanup fails the job. Each job clears
+`allure-results/` once, before its first pytest stage; its stages then add to it (smoke's NFR-01 session result
+reaches the report).
 Pass or fail comes from the exit codes of make and pytest; `known_issue` xfails are not failures.
 
 | Job | What it runs | Gating |

@@ -8,9 +8,9 @@ import allure
 import pytest
 
 from petstore.client import JSON, XML, PetstoreClient
-from petstore.data import CleanupRegistry, PetFactory, build_pet, new_id
+from petstore.data import CleanupRegistry, PetFactory, build_pet, new_id, new_tag
 from petstore.data.constants import K
-from petstore.models import Category, Pet, PetStatus, Tag
+from petstore.models import Category, Pet, PetStatus
 from petstore.utils.known_issues import deviation_link, known_issue
 
 pytestmark = [allure.feature("Pet")]
@@ -34,7 +34,7 @@ def test_full_update_round_trip(
             "name": f"qa_{run_id}_renamed_{secrets.token_hex(4)}",
             "photo_urls": ["https://example.com/qa/updated.png"],
             "category": Category(id=new_id(), name="qa_updated"),
-            "tags": [Tag(id=new_id(), name=f"qa_{run_id}_{secrets.token_hex(4)}")],
+            "tags": [new_tag()],
             "status": PetStatus.pending,
         }
     )

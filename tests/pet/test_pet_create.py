@@ -1,14 +1,13 @@
 """POST /pet (addPet), valid bodies: PET-01 (rows beyond smoke), PET-02, PET-03, PET-06."""
 
-import secrets
 from typing import Any
 
 import allure
 import pytest
 
 from petstore.client import JSON, XML, PetstoreClient
-from petstore.data import CleanupRegistry, build_pet, new_id
-from petstore.models import PetStatus, Tag
+from petstore.data import CleanupRegistry, build_pet, new_tag
+from petstore.models import PetStatus
 from petstore.utils.known_issues import deviation_link
 
 pytestmark = [allure.feature("Pet")]
@@ -67,13 +66,11 @@ def test_create_pet_with_required_fields(
     ids=["available-1-tag", "pending-3-tags", "sold-1-tag"],
 )
 def test_create_pet_with_every_field_round_trip(
-    api: PetstoreClient, cleanup: CleanupRegistry, run_id: str, status: PetStatus, tag_count: int | None
+    api: PetstoreClient, cleanup: CleanupRegistry, status: PetStatus, tag_count: int | None
 ) -> None:
     overrides: dict[str, Any] = {"status": status}
     if tag_count is not None:
-        overrides["tags"] = [
-            Tag(id=new_id(), name=f"qa_{run_id}_{secrets.token_hex(4)}") for _ in range(tag_count)
-        ]
+        overrides["tags"] = [new_tag() for _ in range(tag_count)]
     pet = build_pet(**overrides)
     assert pet.id is not None
     cleanup.register_pet(pet.id)

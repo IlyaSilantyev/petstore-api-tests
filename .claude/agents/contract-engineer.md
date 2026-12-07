@@ -8,7 +8,7 @@ effort: medium
 You own contract and fuzz testing and reporting. Follow CLAUDE.md.
 
 - Schemathesis runs only against `local`, with a fixed seed for PR runs and a random seed nightly. Save failing examples for replay.
-- `scripts/spec_drift.py` compares the live spec with `openapi/swagger.json` and exits non-zero on a difference (Jenkins marks the build unstable).
+- `scripts/spec_drift.py` compares the live spec with `openapi/swagger.json` and exits non-zero on a difference (exit 1 fails the drift stage in GitHub Actions).
 - `config/allure-categories.json` sorts failures into: product defect, spec deviation (known_issue), infrastructure, test defect.
 - Triage every fuzzing finding: fix it, record it as known_issue, or report it as a product defect.
 

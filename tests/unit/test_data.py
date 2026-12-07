@@ -9,8 +9,18 @@ from typing import Any
 import pytest
 
 from petstore.client.base import to_json_bytes
-from petstore.data import InvalidRunIdError, build_order, build_pet, build_user, new_id, new_username, run_id
-from petstore.data.ids import INT64_MAX, RUN_ID_ENV, XDIST_UID_ENV
+from petstore.data import (
+    InvalidRunIdError,
+    build_order,
+    build_pet,
+    build_user,
+    new_id,
+    new_tag,
+    new_username,
+    run_id,
+)
+from petstore.data.constants import K
+from petstore.data.ids import RUN_ID_ENV, XDIST_UID_ENV
 from petstore.models import OrderStatus, Pet, PetStatus, Tag
 from petstore.utils.schema import validate_instance
 
@@ -66,7 +76,7 @@ def test_unsafe_run_id_env_is_rejected(monkeypatch: pytest.MonkeyPatch, value: s
 def test_new_id_is_a_positive_int64_and_unique() -> None:
     ids = [new_id() for _ in range(MANY)]
     assert len(set(ids)) == MANY
-    assert all(1 <= value <= INT64_MAX for value in ids)
+    assert all(1 <= value <= K.INT64_MAX for value in ids)
     assert max(ids).bit_length() > 56  # spread over the whole range, not small sequential values
 
 
@@ -82,6 +92,15 @@ def test_new_username_format_and_uniqueness(monkeypatch: pytest.MonkeyPatch) -> 
     names = [new_username() for _ in range(MANY)]
     assert len(set(names)) == MANY
     assert all(re.fullmatch(r"qa_ci42_[0-9a-f]{8}", name) for name in names)
+
+
+def test_new_tag_name_is_unique_to_the_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(RUN_ID_ENV, "ci42")
+    tags = [new_tag() for _ in range(MANY)]
+    assert len({tag.name for tag in tags}) == MANY
+    assert all(re.fullmatch(r"qa_ci42_[0-9a-f]{8}", tag.name or "") for tag in tags)
+    assert all(tag.id is not None and 1 <= tag.id <= K.INT64_MAX for tag in tags)
+    assert re.fullmatch(r"qa_ci42_tag_[0-9a-f]{8}", new_tag("tag").name or "")
 
 
 # Builders

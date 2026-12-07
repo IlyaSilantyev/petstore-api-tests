@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from petstore.utils import nfr
-from petstore.utils.allure_report import categorize
+from petstore.utils.allure_report import CATEGORIES_PATH, categorize
 from petstore.utils.coverage_recorder import CallRecord, RecordedCall
 
 pytestmark = pytest.mark.unit
@@ -148,7 +148,9 @@ def test_not_smoke(api):
 """
 
 
-def run_smoke(tmp_path: Path, cases: int, *args: str) -> subprocess.CompletedProcess[str]:
+def run_smoke(
+    tmp_path: Path, cases: int, *args: str, run_id: str | None = None
+) -> subprocess.CompletedProcess[str]:
     (tmp_path / "conftest.py").write_text(ROOT_CONFTEST.read_text())
     (tmp_path / "pytest.ini").write_text("[pytest]\nmarkers =\n    smoke\n")
     (tmp_path / "unit").mkdir(exist_ok=True)  # the rule-3 check skips unit/
@@ -162,6 +164,8 @@ def run_smoke(tmp_path: Path, cases: int, *args: str) -> subprocess.CompletedPro
     }
     env.pop("PETSTORE_COVERAGE", None)
     env.pop("PETSTORE_BASE_URL", None)
+    if run_id is not None:
+        env["RUN_ID"] = run_id
     return subprocess.run(
         [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", f"--alluredir={tmp_path / 'ar'}", *args],
         cwd=tmp_path,
@@ -205,3 +209,26 @@ def test_wired_smoke_run_with_few_samples_and_non_smoke_runs(tmp_path: Path) -> 
     assert done.returncode == 0, done.stdout + done.stderr
     assert not (tmp_path / "nfr" / "nfr-01.json").exists()
     assert "NFR-01" not in done.stdout
+
+
+def test_nfr_01_result_survives_a_later_stage_in_the_same_alluredir(tmp_path: Path) -> None:
+    """CI's smoke-then-regression sequence in one job (M6.2 MAJ-1): both stages write to one
+    ``allure-results/`` without ``--clean-alluredir``. The smoke stage's NFR-01 session result must reach the
+    published report; each session re-writes ``environment.properties`` and ``categories.json`` (M5.3), so the
+    last stage's values win."""
+    results = tmp_path / "ar"
+    done = run_smoke(tmp_path, 12, "-m", "smoke", "-n", "1", run_id="smokerun")
+    assert done.returncode == 0, done.stdout + done.stderr
+    done = run_smoke(tmp_path, 12, "-n", "1", run_id="regrrun")  # the regression stage: not a smoke run
+    assert done.returncode == 0, done.stdout + done.stderr
+    texts = [p.read_text() for p in results.glob("*-result.json")]
+    session = [json.loads(text) for text in texts if "session-report" in text]
+    assert len(session) == 1
+    assert {"name": "as_id", "value": "NFR-01"} in session[0]["labels"]
+    assert (results / session[0]["attachments"][0]["source"]).is_file()
+    # 12 smoke cases from each stage plus test_not_smoke from the second, plus the session result.
+    assert len(texts) == 12 + 13 + 1
+    props = (results / "environment.properties").read_text()
+    assert "run.id=regrrun\n" in props
+    assert "workers=1\n" in props
+    assert (results / "categories.json").read_text() == CATEGORIES_PATH.read_text()

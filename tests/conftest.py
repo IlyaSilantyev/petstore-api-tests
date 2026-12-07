@@ -146,8 +146,10 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) ->
 
 
 def pytest_sessionfinish(session: pytest.Session) -> None:
-    """Write the Allure metadata again: with xdist and ``--clean-alluredir`` every worker's allure-pytest
-    cleans the directory when it starts, after :func:`pytest_sessionstart` wrote it (M5.3).
+    """Write the Allure metadata again: with xdist and ``--clean-alluredir`` (a local option; CI no longer
+    uses it, M6.2 MAJ-1) every worker's allure-pytest cleans the directory when it starts, after
+    :func:`pytest_sessionstart` wrote it (M5.3). In CI the stages of one job share ``allure-results/``, so
+    the last stage's metadata wins.
 
     NFR-01 on the controller after a ``-m smoke`` run: merge every worker's samples (coverage raw files),
     write the report and the Allure session result; never changes the exit status (soft)."""

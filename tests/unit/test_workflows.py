@@ -332,3 +332,81 @@ def test_tests_yml_plan(
     assert code == 0
     names = ("api", "smoke", "regression", "contract", "load")
     assert outputs == {"env": target, **{n: str(n in expected.split()).lower() for n in names}}
+
+
+# One allure-results/ per job (M6.2 MAJ-1)
+
+PYTEST_STAGE = re.compile(r"\bmake (smoke|regression|contract|contract-explore)\b")
+
+
+@pytest.mark.parametrize("workflow", ["tests.yml", "nightly.yml"])
+def test_no_stage_wipes_the_allure_results_of_an_earlier_stage(workflow: str) -> None:
+    # --clean-alluredir in a later stage (regression) wiped NFR-01's session result written by smoke.
+    path = WORKFLOWS / workflow
+    doc = load(path)
+    assert doc["env"]["PYTEST_ARGS"] == "-W error::petstore.data.cleanup.CleanupWarning"
+    assert "--clean-alluredir" not in path.read_text(encoding="utf-8")
+    pytest_jobs = 0
+    for name, job in doc["jobs"].items():
+        runs = [step.get("run", "") for step in job.get("steps", [])]
+        stages = [i for i, run in enumerate(runs) if PYTEST_STAGE.search(run)]
+        clears = [i for i, run in enumerate(runs) if run == "rm -rf allure-results"]
+        if not stages:
+            assert clears == [], f"{name}: clears allure-results/ but runs no pytest stage"
+            continue
+        pytest_jobs += 1
+        # Exactly one clear, before the first pytest stage, and unconditional (default success()).
+        assert len(clears) == 1, f"{name}: {len(clears)} clear steps"
+        assert clears[0] < stages[0], f"{name}: allure-results/ is cleared after a pytest stage"
+        assert "if" not in job["steps"][clears[0]]
+    assert pytest_jobs == (2 if workflow == "tests.yml" else 3)
+
+
+# Token exposure to third-party actions (M6.2 MIN-5, accepted and recorded)
+
+WRITE_SCOPES = {"contents", "issues"}
+
+
+@pytest.mark.parametrize("workflow", ["tests.yml", "nightly.yml"])
+def test_setup_project_never_runs_in_a_job_with_write_permissions(workflow: str) -> None:
+    # setup-uv gets github.token through its default `github-token` input; it must only ever be a read token.
+    doc = load(WORKFLOWS / workflow)
+    assert doc["permissions"] == {"contents": "read"}
+    users = 0
+    for name, job in doc["jobs"].items():
+        if not any(step.get("uses") == "./.github/actions/setup-project" for step in job.get("steps", [])):
+            continue
+        users += 1
+        permissions = job.get("permissions", {})
+        assert permissions != "write-all", name
+        writes = {scope for scope in WRITE_SCOPES if permissions.get(scope) == "write"}
+        assert writes == set(), f"{name}: uses setup-project with {sorted(writes)}: write"
+    assert users >= 3
+
+
+# Supply-chain pins outside the workflows (M6.2 MIN-6, NIT-5)
+
+
+def test_runner_image_precommit_and_compose_are_pinned_and_locked() -> None:
+    uv_version = load(SETUP_ACTION)["runs"]["steps"][0]["with"]["version"]
+    dockerfile = (ROOT / "docker" / "tests.Dockerfile").read_text(encoding="utf-8")
+    froms = re.findall(r"^FROM (\S+)", dockerfile, re.M)
+    assert len(froms) == 1
+    assert re.fullmatch(
+        rf"ghcr\.io/astral-sh/uv:{re.escape(uv_version)}-python3\.12-[\w-]+@sha256:[0-9a-f]{{64}}", froms[0]
+    ), froms[0]
+    precommit = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
+    remote = [repo for repo in precommit["repos"] if repo["repo"] != "local"]
+    assert remote
+    for repo in remote:
+        assert re.fullmatch(r"[0-9a-f]{40}", repo["rev"]), (
+            f"{repo['repo']}: rev {repo['rev']} is not a commit SHA"
+        )
+    assert re.search(
+        r"rev: [0-9a-f]{40}  # frozen: v\d+\.\d+\.\d+$", (ROOT / ".pre-commit-config.yaml").read_text(), re.M
+    )
+    compose = load(ROOT / "docker-compose.yml")
+    assert "uv sync --locked" in compose["services"]["tests"]["command"][-1]
+    assert "--frozen" not in (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    assert re.search(r"^install:\n\tuv sync --locked$", makefile, re.M)

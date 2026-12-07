@@ -14,6 +14,7 @@ from petstore.client import PetstoreClient
 from petstore.data import UserFactory, new_username
 from petstore.data.constants import K
 from petstore.utils.known_issues import deviation_link, known_issue
+from petstore.utils.preconditions import expect_status
 from petstore.utils.schema import is_rfc3339_date_time
 
 pytestmark = [allure.feature("User")]
@@ -51,9 +52,8 @@ def test_login_body_is_a_string(api: PetstoreClient, user_factory: UserFactory) 
     user = user_factory()
     assert user.username is not None
 
-    result = api.user.login_user(user.username, user.password)
+    result = expect_status(api.user.login_user(user.username, user.password), 200)  # precondition (MAJ-2)
 
-    assert result.status == 200, result
     result.validate()
 
 
@@ -67,9 +67,8 @@ def test_login_expires_after_is_date_time(api: PetstoreClient, user_factory: Use
     user = user_factory()
     assert user.username is not None
 
-    result = api.user.login_user(user.username, user.password)
+    result = expect_status(api.user.login_user(user.username, user.password), 200)  # precondition (MAJ-2)
 
-    assert result.status == 200, result
     # No validate() on the login body: asserted in test_login_body_is_a_string (DEV-23).
     assert is_rfc3339_date_time(result.headers.get("X-Expires-After")), result.headers
 

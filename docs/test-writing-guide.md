@@ -6,7 +6,7 @@ ruff enforce the mechanical parts, so a broken rule fails `make verify` or colle
 
 ## Every test
 
-- Exactly one `@allure.id("PET-01")` (pattern `^(PET|STO|USR|E2E|NFR)-\d{2}$`) and at least one suite marker
+- Exactly one `@allure.id("PET-01")` (pattern `^(PET|STO|USR|E2E|NFR|CON)-\d{2}$`) and at least one suite marker
   (`smoke`, `regression`, `negative`, `contract`, `e2e`, `known_issue`). Checked at collection.
 - A test that writes (it uses `pet_factory`, `order_factory`, `user_factory`, `resources` or `cleanup`, or calls
   any POST/PUT/DELETE operation) carries `@pytest.mark.writes`. On a `read_only` environment (`public`) these
@@ -15,8 +15,9 @@ ruff enforce the mechanical parts, so a broken rule fails `make verify` or colle
 - A test that only makes sense against the local container (it depends on seed data or on exact counts of a
   shared collection) carries `@pytest.mark.local_only`; it is skipped at collection on every other environment.
   It is not a suite marker, so the test still needs one (M3.1b, Q-02).
-- Reach the API only through `api.pet`, `api.store`, `api.user`. Ruff bans `httpx`, `petstore.client.base` and
-  `time.sleep` under `tests/` (except `tests/unit`).
+- Reach the API only through `api.pet`, `api.store`, `api.user`. Ruff bans `httpx` and `petstore.client.base`
+  under `tests/` (except `tests/unit`), and `time.sleep` everywhere, `tests/unit` and `src/` included (rule 1:
+  use `poll_until`).
 - Validate every response body: `result.validate()` (rule 6). It works for JSON and XML bodies.
 - Test order is random (`pytest-randomly`; the seed is printed at the end of the run, replay with
   `--randomly-seed=<n>`). Never depend on another test's data.
@@ -35,6 +36,13 @@ a factory failure raises `PreconditionFailed` / `CreateFailed`, which are **not*
 - In a known-issue test, assert the status first, then call `validate()`. A status that neither the spec nor an
   override documents raises `UndocumentedResponse`, which is not an `AssertionError` (M3.1b, Q-17): the test
   then **fails** instead of xfailing, because the server changed to something no DEV describes.
+- Every **precondition** that comes before the deviation step uses
+  `expect_status(result, 200)` from `petstore.utils.preconditions` (M6.2 MAJ-2), never a plain `assert`. The
+  xfail is `raises=AssertionError`, so a plain-`assert` precondition that fails (a login answering 500, say) would
+  be counted as the known issue. `expect_status` raises `petstore.errors.PreconditionFailed` (not an
+  `AssertionError`), with the result and its masked body in the message, so the test **fails**. Pass
+  `validate=True` when the precondition response's body must also match the spec (a schema failure then fails
+  the test too). Never use it for the deviation step itself: that one stays a plain assertion.
 - Where a DEV's "Test impact" says "link, not known_issue", assert the real behaviour and add
   `@deviation_link("DEV-xx")`.
 
@@ -63,7 +71,8 @@ def test_login_flow_and_headers(api: PetstoreClient, user_factory: UserFactory) 
 @known_issue("DEV-23")
 def test_login_body_is_a_string(api: PetstoreClient, user_factory: UserFactory) -> None:
     user = user_factory()
-    api.user.login_user(user.username, user.password).validate()
+    result = expect_status(api.user.login_user(user.username, user.password), 200)  # precondition
+    result.validate()  # the deviation step
 ```
 
 Only the login response skips `validate()`, always with the comment and the `deviation_link("DEV-23")`.
@@ -79,7 +88,7 @@ or `sold`, so other tests' `findByStatus` results are not polluted.
 - Any fixture teardown that calls the API runs inside `coverage_recorder.cleanup_phase()` (decision C5), like
   the `cleanup` fixture, so teardown calls never count as coverage. Prefer registering with `cleanup` over
   writing a new teardown.
-- CI will run with `-W error::petstore.data.cleanup.CleanupWarning` (decision C2, wired in M5.1): a cleanup that
+- CI runs with `-W error::petstore.data.cleanup.CleanupWarning` (decision C2, wired in M5.1): a cleanup that
   leaves data behind fails the run there.
 
 ## Dependencies and models (decision C9)
