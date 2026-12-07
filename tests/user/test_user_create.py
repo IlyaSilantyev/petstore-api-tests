@@ -56,11 +56,11 @@ def test_create_user_round_trip(
         assert parsed.username == user.username
 
 
-def _malformed(username: str) -> UserBody:
+def _malformed_for_username(username: str) -> UserBody:
     return f'{{"username": "{username}"'
 
 
-def _id_string(username: str) -> UserBody:
+def _id_string_for_username(username: str) -> UserBody:
     return {"id": "abc", "username": username}
 
 
@@ -75,8 +75,8 @@ def _valid_user(username: str) -> UserBody:
 @pytest.mark.parametrize(
     ("make_body", "content_type", "expected"),
     [
-        pytest.param(_malformed, JSON, 400, id="malformed", marks=deviation_link("DEV-08")),
-        pytest.param(_id_string, JSON, 400, id="id-string", marks=known_issue("DEV-16").marks),
+        pytest.param(_malformed_for_username, JSON, 400, id="malformed", marks=deviation_link("DEV-08")),
+        pytest.param(_id_string_for_username, JSON, 400, id="id-string", marks=known_issue("DEV-16").marks),
         pytest.param(_valid_user, "text/plain", 415, id="text-plain", marks=deviation_link("DEV-09")),
     ],
 )

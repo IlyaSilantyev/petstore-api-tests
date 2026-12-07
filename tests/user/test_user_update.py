@@ -75,11 +75,11 @@ def test_update_unknown_user(api: PetstoreClient, cleanup: CleanupRegistry) -> N
     gone.validate()
 
 
-def _malformed(user: User) -> UserBody:
+def _malformed_for_user(user: User) -> UserBody:
     return f'{{"username": "{user.username}"'
 
 
-def _id_string(user: User) -> UserBody:
+def _id_string_for_user(user: User) -> UserBody:
     return {"id": "abc", "username": user.username}
 
 
@@ -94,8 +94,8 @@ def _same_user(user: User) -> UserBody:
 @pytest.mark.parametrize(
     ("make_body", "content_type", "expected"),
     [
-        pytest.param(_malformed, JSON, 400, id="malformed"),
-        pytest.param(_id_string, JSON, 400, id="id-string", marks=known_issue("DEV-16").marks),
+        pytest.param(_malformed_for_user, JSON, 400, id="malformed"),
+        pytest.param(_id_string_for_user, JSON, 400, id="id-string", marks=known_issue("DEV-16").marks),
         pytest.param(_same_user, "text/plain", 415, id="text-plain", marks=deviation_link("DEV-09")),
     ],
 )
