@@ -89,8 +89,9 @@ A test that passes and fails on the same code is a defect in the test, the frame
   `known_issue`) or a framework bug.
 - **`contract-explore` findings** (nightly, random seed, never failing): read `reports/contract/findings.md` from the
   run (job summary or artifact `contract-findings-attempt<n>`). Replay locally with the printed seed:
-  `CONTRACT_SEED=<seed> make contract-explore`. Known DEVs are classified automatically; anything new gets the same
-  treatment as above.
+  `CONTRACT_SEED=<seed> make contract-explore`. Known DEVs are classified automatically: an operation whose
+  findings are all known DEVs shows as xfailed in the report (category "Known issue"), while a `NEW` finding shows
+  as failed and gets the same treatment as above.
 - `contract-explore` red means an error, not a finding: handle it like a framework failure.
 
 ## 6. Spec drift

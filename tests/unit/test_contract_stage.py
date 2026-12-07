@@ -369,6 +369,37 @@ def test_raise_findings_by_expectation() -> None:
     assert runner.findings_of(group) == [upload, login]
 
 
+def test_explored_known_issue_only_for_all_known_findings() -> None:
+    login = finding("loginUser", 200, "ST108 Response header does not conform to the schema")
+    order = finding("placeOrder", 500, "ST101 Server error")
+    upload = finding("uploadFile", 400)
+    known_only = runner.ContractViolation("m", [login, order])
+    reason = runner.explored_known_issue(known_only)
+    assert reason is not None
+    assert reason.startswith("DEV-16: ")
+    assert "; DEV-23: " in reason
+    assert "https://" in reason
+    grouped = ExceptionGroup("hypothesis", [known_only, runner.ContractViolation("m", [login])])
+    assert runner.explored_known_issue(grouped) == reason
+    # A NEW finding, an exception without findings, or an empty finding list keeps the item failed.
+    assert runner.explored_known_issue(runner.ContractViolation("m", [login, upload])) is None
+    assert runner.explored_known_issue(ExceptionGroup("h", [known_only, ValueError("x")])) is None
+    assert runner.explored_known_issue(ValueError("x")) is None
+    assert runner.explored_known_issue(runner.ContractViolation("m", [])) is None
+
+
+def test_explored_known_issue_reason_lands_in_the_known_issue_category() -> None:
+    from petstore.utils.allure_report import categorize
+
+    reason = runner.explored_known_issue(
+        runner.ContractViolation(
+            "m", [finding("loginUser", 200, "ST108 Response header does not conform to the schema")]
+        )
+    )
+    message = f"XFAIL {reason}\n\npetstore.contract.runner.ContractViolation: m"  # allure-pytest's form
+    assert categorize("skipped", message) == ["Known issue (documented deviation)"]
+
+
 def test_the_schema_is_the_pinned_file_with_20_operations() -> None:
     labels = [result.ok().label for result in runner.SCHEMA.get_all_operations()]
     assert len(labels) == 20
