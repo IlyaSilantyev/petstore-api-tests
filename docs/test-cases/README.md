@@ -232,11 +232,11 @@ as JSON numbers).
 
 - **IDs specified: 58/58.** 53 get M3 tests (PET 27, STO 10, USR 14, E2E 2; STO-12 added at G3); 3 are fully covered by existing smoke
   tests (PET-13, STO-01, STO-09; P-06); NFR-01 and NFR-02 are specified for M4.
-- **Counts by marker (IDs whose specified tests carry it; smoke = existing tests plus NFR-01):**
+- **Counts by marker (IDs whose specified tests carry it):**
 
   | Marker | IDs |
   | --- | --- |
-  | `smoke` | 11 (10 existing + NFR-01 in M4) |
+  | `smoke` | 10 (NFR-01 is a session result of the smoke run, not a test item) |
   | `regression` | 26 |
   | `negative` | 30 |
   | `e2e` | 2 |

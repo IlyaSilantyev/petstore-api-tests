@@ -70,7 +70,7 @@ Evidence: Q2-local, Q6-local, PET-11-multistatus-local.
 | --- | --- | --- | --- | --- |
 | P3 | Soft assertion | `smoke` (it measures the smoke run) | **M4** (session-wide timing collector) | n/a |
 
-Requirement for M4 (no M3.5 code):
+Requirements (implemented in M4.3, `src/petstore/utils/nfr.py`):
 - **Population:** the elapsed time of every request sent by a test's **own** calls during a run selected with
   `-m smoke` (the 10 smoke tests); factory (setup) and cleanup calls are excluded, as coverage does (G2 decision C6
   and C5). The time is the one `BaseClient._record` already measures (`perf_counter` around `send`); a retried
@@ -94,7 +94,7 @@ Requirement for M4 (no M3.5 code):
 | --- | --- | --- | --- | --- |
 | P3 | Load smoke | none (not pytest) | **M4**, optional | n/a |
 
-Requirement for M4:
+Requirements (implemented in M4.4, `perf/k6/`):
 - **Target:** `local` only; the script refuses any other base URL (CLAUDE.md rule 2: never load-test the public site).
 - **Load:** 5 VUs, 60 s, no ramp; think time 0.
 - **Requests (read-only mix):** `GET /pet/{id}` and `GET /store/order/{id}` for one pet and one order created in k6
@@ -104,4 +104,5 @@ Requirement for M4:
 - **Thresholds (load phase only, `{phase:load}`; G4, M4.5):** `http_req_failed` rate == 0; `http_req_duration`
   p(95) < 500 ms; plus `http_reqs` count > 0 so an empty load phase cannot pass. Setup and teardown requests are
   reported, never gated. A breach fails the k6 run but the job is non-gating until the owner decides otherwise.
-- **Output:** k6 summary JSON under `reports/k6/`, attached to the Allure report by the M4/M5 pipeline.
+- **Output:** `reports/k6/summary.json` (uploaded as a CI artifact) and `reports/k6/summary.md` (written to the
+  job summary). Not in the Allure report.

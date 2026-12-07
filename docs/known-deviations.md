@@ -278,7 +278,7 @@ Counts: 28 deviations; classes (DEV-01 to DEV-26 approved at G1, DEV-27 by the o
   an existing tag → 200 with our pet   - Actual (public): not probed
 - Evidence: docs/evidence/M1.4/PET-13-findByTags-local.txt
 - Class: accept as known issue (deprecated operation, P3)
-- Test impact: PET-26 (if approved) asserts 400, marked known_issue
+- Test impact: PET-26 (approved at G1) asserts 400, marked known_issue
 - Ticket: [#24](https://github.com/IlyaSilantyev/petstore-api-tests/issues/24)        - Review date: 2027-03-03
 
 ### DEV-22: GET /user/login accepts any credentials, even none

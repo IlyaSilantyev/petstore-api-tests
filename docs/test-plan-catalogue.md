@@ -91,8 +91,8 @@ G3 (2026-12-05) applied P-01..P-11 from `docs/test-cases/README.md`. "Smoke only
 | --- | --- | --- | --- | --- | --- |
 | USR-01 | POST /user | Create a user with all fields | Round-trip | 200; GET returns the same user | P1 |
 | USR-02 | POST /user | Missing fields, wrong types, malformed JSON; wrong Content-Type | Negative | Malformed and wrong types → 400; wrong Content-Type → 415; missing optional fields → 200 (User has no required fields); never 500. Never send a body without `username` | P1 |
-| USR-03 | POST /user/createWithArray | Create 1 and 5 users; malformed JSON, object instead of array, non-JSON body; wrong Content-Type | Equivalence partitioning | 200; each user readable; malformed JSON → 400 (known_issue DEV-28); non-JSON → 400; wrong Content-Type → 415 | P2 |
-| USR-04 | POST /user/createWithList | Create 1 and 5 users; empty list; malformed JSON, object instead of array, non-JSON body; wrong Content-Type | Boundary values | 200; empty list handled; malformed JSON → 400 (known_issue DEV-28); non-JSON → 400; wrong Content-Type → 415 | P2 |
+| USR-03 | POST /user/createWithArray | Create 1 and 5 users; malformed JSON, object instead of array, non-JSON body; wrong Content-Type | Equivalence partitioning | 200; each user readable; malformed JSON or an object instead of an array → any 4xx (known_issue DEV-28); non-JSON → 400; wrong Content-Type → 415 | P2 |
+| USR-04 | POST /user/createWithList | Create 1 and 5 users; empty list; malformed JSON, object instead of array, non-JSON body; wrong Content-Type | Boundary values | 200; empty list handled; malformed JSON or an object instead of an array → any 4xx (known_issue DEV-28); non-JSON → 400; wrong Content-Type → 415 | P2 |
 | USR-05 | GET /user/{username} | Existing user | Equivalence partitioning | 200; schema valid | P1 |
 | USR-06 | GET /user/{username} | User does not exist | Negative | 404 | P1 |
 | USR-07 | GET /user/{username} | Special characters and URL encoding in the username | Robustness | A created user is returned by its name (200); an unknown name → 404 | P2 |

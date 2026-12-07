@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run one CI stage, keep its log and record a row for the job summary (.github/workflows/tests.yml, M5.1).
+# Run one CI stage, keep its log and record a row for the job summary (.github/workflows/tests.yml, M5.1, and
+# nightly.yml, M5.2; both set PYTEST_ARGS).
 # Usage: scripts/ci-stage.sh <label> <command> [args...]      e.g. scripts/ci-stage.sh smoke make smoke
 # - The command's stdout and stderr go to the console and to reports/ci/<label>.log.
 # - A Markdown table row goes to reports/ci/stages.md: label, PASS/FAIL with the exit code, and pytest's final

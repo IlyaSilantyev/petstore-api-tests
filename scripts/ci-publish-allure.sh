@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Allure report on GitHub Pages (roadmap M5.3, brief docs/briefs/M5.3.md). Used by the `publish` jobs of
-# .github/workflows/tests.yml and nightly.yml through .github/actions/publish-allure. Unit tests:
+# .github/workflows/tests.yml and nightly.yml (install through .github/actions/setup-allure). Unit tests:
 # tests/unit/test_ci_publish_allure.py (a local bare repository stands in for GitHub).
 #
 #   scripts/ci-publish-allure.sh install <dir>
 #     Download the Allure 2 CLI zip of ALLURE_VERSION, check it against ALLURE_SHA256 (both required; the pinned
-#     values live in .github/actions/publish-allure/action.yml) and unzip it into <dir>. Prints the `bin`
+#     values live in .github/actions/setup-allure/action.yml) and unzip it into <dir>. Prints the `bin`
 #     directory and appends it to GITHUB_PATH when that is set. ALLURE_URL overrides the release URL (tests).
 #
 #   scripts/ci-publish-allure.sh publish <report> <artifact-dir>...

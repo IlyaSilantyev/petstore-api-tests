@@ -6,7 +6,7 @@ ruff enforce the mechanical parts, so a broken rule fails `make verify` or colle
 
 ## Every test
 
-- Exactly one `@allure.id("PET-01")` (pattern `^(PET|STO|USR|E2E|NFR)-\d{2}$`) and at least one suite marker
+- Exactly one `@allure.id("PET-01")` (pattern `^(PET|STO|USR|E2E|NFR|CON)-\d{2}$`) and at least one suite marker
   (`smoke`, `regression`, `negative`, `contract`, `e2e`, `known_issue`). Checked at collection.
 - A test that writes (it uses `pet_factory`, `order_factory`, `user_factory`, `resources` or `cleanup`, or calls
   any POST/PUT/DELETE operation) carries `@pytest.mark.writes`. On a `read_only` environment (`public`) these
@@ -15,8 +15,9 @@ ruff enforce the mechanical parts, so a broken rule fails `make verify` or colle
 - A test that only makes sense against the local container (it depends on seed data or on exact counts of a
   shared collection) carries `@pytest.mark.local_only`; it is skipped at collection on every other environment.
   It is not a suite marker, so the test still needs one (M3.1b, Q-02).
-- Reach the API only through `api.pet`, `api.store`, `api.user`. Ruff bans `httpx`, `petstore.client.base` and
-  `time.sleep` under `tests/` (except `tests/unit`).
+- Reach the API only through `api.pet`, `api.store`, `api.user`. Ruff bans `httpx` and `petstore.client.base`
+  under `tests/` (except `tests/unit`), and `time.sleep` everywhere, `tests/unit` and `src/` included (rule 1:
+  use `poll_until`).
 - Validate every response body: `result.validate()` (rule 6). It works for JSON and XML bodies.
 - Test order is random (`pytest-randomly`; the seed is printed at the end of the run, replay with
   `--randomly-seed=<n>`). Never depend on another test's data.
@@ -87,7 +88,7 @@ or `sold`, so other tests' `findByStatus` results are not polluted.
 - Any fixture teardown that calls the API runs inside `coverage_recorder.cleanup_phase()` (decision C5), like
   the `cleanup` fixture, so teardown calls never count as coverage. Prefer registering with `cleanup` over
   writing a new teardown.
-- CI will run with `-W error::petstore.data.cleanup.CleanupWarning` (decision C2, wired in M5.1): a cleanup that
+- CI runs with `-W error::petstore.data.cleanup.CleanupWarning` (decision C2, wired in M5.1): a cleanup that
   leaves data behind fails the run there.
 
 ## Dependencies and models (decision C9)

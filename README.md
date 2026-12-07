@@ -11,6 +11,8 @@ make install   # uv sync --locked + pre-commit hooks
 make verify    # lint, type check, framework unit tests
 ```
 Running the suites against the system under test (`make up`, `make smoke`, `make down`) needs Docker.
+Run `make contract` last, or restart the container (`make down && make up`) before the other suites: contract
+fuzzing overwrites the container's seed data, which STO-07 reads (CI runs contract on its own runner).
 
 ## CI
 `.github/workflows/tests.yml` runs on every pull request to `main`, on every push to `main`, and on demand.
