@@ -1,7 +1,7 @@
 # Nightly CI (roadmap M5.2, brief docs/briefs/M5.2.md). Not a required check; tests.yml's `ci-ok` gates `main`.
 # Pass/fail comes only from exit codes. The setup is shared with tests.yml (.github/actions/setup-project).
 #
-# schedule (02:30 UTC daily), all of:
+# schedule (02:47 UTC daily; an off-peak minute, M6.6), all of:
 #   local            make smoke, make regression, coverage gate, make drift (fresh container)       gating
 #   contract-explore make contract-explore: random seed (printed), findings never fail, errors do   gating
 #   load             make load (k6, NFR-02)                                                          non-gating
@@ -19,7 +19,7 @@ name: nightly
 
 on:
   schedule:
-    - cron: "30 2 * * *"
+    - cron: "47 2 * * *"
   workflow_dispatch:
     inputs:
       target:
