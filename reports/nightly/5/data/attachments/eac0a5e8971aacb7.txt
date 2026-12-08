@@ -1,0 +1,17 @@
+DELETE http://localhost:8080/api/user/%25F4%2585%2587%25BF%25F1%25B6%25B8%259C%25C2%25A6%253D7o%25C2%2587%25F2%2580%25B7%25A0%25C2%25BC%25C2%25AA%25C2%258E%25C3%259E.%25C2%25B4%25F3%2589%2593%258E%25C2%2591%25C3%25BB%25F3%2597%2581%25AA%25C2%2594%25C2%25A1  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+
+(empty body)
+
+<- 404 Not Found  (0 ms)
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-length: 0
+server: Jetty(9.4.58.v20250814)
+
+(empty body)
