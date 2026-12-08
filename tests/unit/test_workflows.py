@@ -208,7 +208,7 @@ def test_concurrency_never_cancels_main_or_nightly(
 
 def test_nightly_triggers_match_tests_yml(tests_yml: dict[str, Any], nightly: dict[str, Any]) -> None:
     on = triggers(nightly)
-    assert on["schedule"] == [{"cron": "30 2 * * *"}]
+    assert on["schedule"] == [{"cron": "47 2 * * *"}]
     assert set(on) == {"schedule", "workflow_dispatch"}
     for name in ("target", "suite"):
         mine = on["workflow_dispatch"]["inputs"][name]

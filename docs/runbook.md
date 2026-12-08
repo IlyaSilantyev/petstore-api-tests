@@ -45,7 +45,7 @@ Quick links:
    threshold breach on a shared runner is usually noise. Rerun before acting.
 
 ## 2. A nightly alert issue
-The scheduled nightly (02:30 UTC) opens one issue per label and comments on it on later failures while it stays
+The scheduled nightly (02:47 UTC) opens one issue per label and comments on it on later failures while it stays
 open. Dispatched runs never open issues.
 
 - **`ci-failure`** (a gating nightly job or the nightly publish failed): open the run from the issue, find the
@@ -56,9 +56,10 @@ open. Dispatched runs never open issues.
     shared and its data changes; a repeat failure that also fails on `local` is ours, otherwise record what
     changed on the public site and close.
   - Drift reported (`make drift DRIFT_ARGS=--public`): see section 6.
-- No scheduled run at all for a day: check the workflow is enabled (`gh workflow list --all`). GitHub may skip
-  scheduled runs under load; if two nights in a row are missed, move the cron in `nightly.yml` to an off-peak minute
-  (e.g. `47 2 * * *`).
+- No scheduled run at all for a day: check the workflow is enabled (`gh workflow list --all`). GitHub may delay or
+  skip scheduled runs under load (the 02:30 slot started 9–11 hours late on 2026-12-07 and 2026-12-08, so the cron
+  moved to `47 2 * * *` in M6.6). If two nights in a row are missed or many hours late, move the cron in
+  `nightly.yml` to another off-peak minute, away from :00 and :30.
 
 ## 3. A flaky test
 A test that passes and fails on the same code is a defect in the test, the framework or the SUT.

@@ -160,7 +160,7 @@ Both workflows share their setup (uv 0.11.32, Python 3.12, `uv sync --locked`, s
 `.github/actions/setup-project`.
 
 ### Nightly
-`.github/workflows/nightly.yml` runs every day at 02:30 UTC and on demand (same `target`/`suite` inputs). It is
+`.github/workflows/nightly.yml` runs every day at 02:47 UTC and on demand (same `target`/`suite` inputs). It is
 not a required check.
 
 | Job | What it runs | Gating |
