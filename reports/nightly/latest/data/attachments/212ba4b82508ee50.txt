@@ -1,0 +1,11 @@
+NFR-01: Response time of the smoke suite: p95 under 800 ms locally (soft)
+verdict: pass
+NFR-01 pass: p95 6 ms < 800 ms over 14 samples
+env: local   run id: 076a596a
+samples: 14   p50: 2 ms   p95: 6 ms   max: 6 ms
+slowest:
+  POST /user -> 200 (6 ms)
+  GET /pet/findByTags -> 200 (6 ms)
+  GET /user/{username} -> 200 (5 ms)
+  DELETE /store/order/{orderId} -> 200 (4 ms)
+  GET /pet/findByStatus -> 200 (3 ms)
