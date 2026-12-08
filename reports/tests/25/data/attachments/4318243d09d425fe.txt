@@ -1,0 +1,37 @@
+GET http://localhost:8080/api/pet/5578724437637979167  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+api_key: ***
+
+(empty body)
+
+<- 200 OK  (1 ms)
+date: Tue, 08 Dec 2026 17:17:30 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 5578724437637979167,
+  "category": {
+    "id": 5069772348935025909,
+    "name": "event"
+  },
+  "name": "qa_e8c904f1_caitlin",
+  "photoUrls": [
+    "https://placekittens.com/334/757"
+  ],
+  "tags": [
+    {
+      "id": 1769660661328623535,
+      "name": "qa_e8c904f1_a3b20553"
+    }
+  ],
+  "status": "available"
+}

@@ -1,0 +1,55 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 250
+
+{
+  "id": 3137799170744409878,
+  "category": {
+    "id": 7472282803261503703,
+    "name": "hope"
+  },
+  "name": "qa_e8c904f1_andrea",
+  "photoUrls": [
+    "https://picsum.photos/34/879"
+  ],
+  "tags": [
+    {
+      "id": 2348367027232558216,
+      "name": "qa_e8c904f1_f0593dd7"
+    }
+  ],
+  "status": "sold"
+}
+
+<- 200 OK  (1 ms)
+date: Tue, 08 Dec 2026 17:17:31 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 3137799170744409878,
+  "category": {
+    "id": 7472282803261503703,
+    "name": "hope"
+  },
+  "name": "qa_e8c904f1_andrea",
+  "photoUrls": [
+    "https://picsum.photos/34/879"
+  ],
+  "tags": [
+    {
+      "id": 2348367027232558216,
+      "name": "qa_e8c904f1_f0593dd7"
+    }
+  ],
+  "status": "sold"
+}

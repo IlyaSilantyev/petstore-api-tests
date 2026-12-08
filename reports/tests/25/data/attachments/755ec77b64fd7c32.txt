@@ -1,0 +1,37 @@
+GET http://localhost:8080/api/pet/8433199482907304942  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+api_key: ***
+
+(empty body)
+
+<- 200 OK  (1 ms)
+date: Tue, 08 Dec 2026 17:17:31 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 8433199482907304942,
+  "category": {
+    "id": 2049701736834945390,
+    "name": "rise"
+  },
+  "name": "qa_e8c904f1_Ünï💡日本語",
+  "photoUrls": [
+    "https://picsum.photos/1014/433"
+  ],
+  "tags": [
+    {
+      "id": 4230761065631294594,
+      "name": "qa_e8c904f1_f7a81c7e"
+    }
+  ],
+  "status": "available"
+}

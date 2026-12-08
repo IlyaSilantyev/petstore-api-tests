@@ -1,0 +1,55 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 255
+
+{
+  "id": 3363398794083984626,
+  "category": {
+    "id": 8871996283350310925,
+    "name": "ever"
+  },
+  "name": "qa_e8c904f1_lisa",
+  "photoUrls": [
+    "https://placekittens.com/556/701"
+  ],
+  "tags": [
+    {
+      "id": 1076613724255962948,
+      "name": "qa_e8c904f1_ed18e8c9"
+    }
+  ],
+  "status": "pending"
+}
+
+<- 200 OK  (1 ms)
+date: Tue, 08 Dec 2026 17:17:31 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 3363398794083984626,
+  "category": {
+    "id": 8871996283350310925,
+    "name": "ever"
+  },
+  "name": "qa_e8c904f1_lisa",
+  "photoUrls": [
+    "https://placekittens.com/556/701"
+  ],
+  "tags": [
+    {
+      "id": 1076613724255962948,
+      "name": "qa_e8c904f1_ed18e8c9"
+    }
+  ],
+  "status": "pending"
+}
