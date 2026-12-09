@@ -1,0 +1,35 @@
+POST http://localhost:8080/api/store/order  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 157
+
+{
+  "id": 5746042936066633205,
+  "petId": 6191932860618400581,
+  "quantity": 2,
+  "shipDate": "2026-12-09T15:34:12.701000Z",
+  "status": "delivered",
+  "complete": false
+}
+
+<- 200 OK  (1 ms)
+date: Wed, 09 Dec 2026 15:34:12 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 5746042936066633205,
+  "petId": 6191932860618400581,
+  "quantity": 2,
+  "shipDate": "2026-12-09T15:34:12.701+00:00",
+  "status": "delivered",
+  "complete": false
+}

@@ -1,0 +1,61 @@
+GET http://localhost:8080/api/pet/findByStatus?status=sold&status=pending  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+
+(empty body)
+
+<- 200 OK  (1 ms)
+date: Wed, 09 Dec 2026 15:34:12 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+[
+  {
+    "id": 5,
+    "category": {
+      "id": 1,
+      "name": "Dogs"
+    },
+    "name": "Dog 2",
+    "photoUrls": [
+      "url1",
+      "url2"
+    ],
+    "tags": [
+      {
+        "id": 1,
+        "name": "tag2"
+      },
+      {
+        "id": 2,
+        "name": "tag3"
+      }
+    ],
+    "status": "sold"
+  },
+  {
+    "id": 3272636163526442748,
+    "category": {
+      "id": 8194384308607843796,
+      "name": "serve"
+    },
+    "name": "qa_7e96768f_mindy",
+    "photoUrls": [
+      "https://placekittens.com/414/937"
+    ],
+    "tags": [
+      {
+        "id": 5966262997477826980,
+        "name": "qa_7e96768f_63aab211"
+      }
+    ],
+    "status": "sold"
+  }
+]
