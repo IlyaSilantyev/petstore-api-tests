@@ -1,0 +1,23 @@
+DELETE http://localhost:8080/api/user/%F0%9D%93%A3%F0%9D%93%B1%F0%9D%93%AE%20%F0%9D%93%BA%F0%9D%93%BE%F0%9D%93%B2%F0%9D%93%AC%F0%9D%93%B4%20%F0%9D%93%AB%F0%9D%93%BB%F0%9D%93%B8%F0%9D%94%80%F0%9D%93%B7%20%F0%9D%93%AF%F0%9D%93%B8%F0%9D%94%81%20%F0%9D%93%B3%F0%9D%93%BE%F0%9D%93%B6%F0%9D%93%B9%F0%9D%93%BC%20%F0%9D%93%B8%F0%9D%93%BF%F0%9D%93%AE%F0%9D%93%BB%20%F0%9D%93%BD%F0%9D%93%B1%F0%9D%93%AE%20%F0%9D%93%B5%F0%9D%93%AA%F0%9D%94%83%F0%9D%94%82%20%F0%9D%93%AD%F0%9D%93%B8%F0%9D%93%B0  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+
+(empty body)
+
+<- 200 OK  (1 ms)
+date: Thu, 10 Dec 2026 17:22:53 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "code": 200,
+  "type": "unknown",
+  "message": "𝓣𝓱𝓮 𝓺𝓾𝓲𝓬𝓴 𝓫𝓻𝓸𝔀𝓷 𝓯𝓸𝔁 𝓳𝓾𝓶𝓹𝓼 𝓸𝓿𝓮𝓻 𝓽𝓱𝓮 𝓵𝓪𝔃𝔂 𝓭𝓸𝓰"
+}

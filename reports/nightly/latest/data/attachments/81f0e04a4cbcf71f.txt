@@ -1,0 +1,55 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 251
+
+{
+  "id": 3356052468528851470,
+  "category": {
+    "id": 391747809400272952,
+    "name": "everybody"
+  },
+  "name": "qa_565103f3_lisa",
+  "photoUrls": [
+    "https://picsum.photos/7/601"
+  ],
+  "tags": [
+    {
+      "id": 2019590707228187535,
+      "name": "qa_565103f3_458daf4e"
+    }
+  ],
+  "status": "sold"
+}
+
+<- 200 OK  (2 ms)
+date: Thu, 10 Dec 2026 17:20:55 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 3356052468528851470,
+  "category": {
+    "id": 391747809400272952,
+    "name": "everybody"
+  },
+  "name": "qa_565103f3_lisa",
+  "photoUrls": [
+    "https://picsum.photos/7/601"
+  ],
+  "tags": [
+    {
+      "id": 2019590707228187535,
+      "name": "qa_565103f3_458daf4e"
+    }
+  ],
+  "status": "sold"
+}
