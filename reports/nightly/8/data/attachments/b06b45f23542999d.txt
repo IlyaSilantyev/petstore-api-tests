@@ -1,0 +1,38 @@
+GET http://localhost:8080/api/pet/findByTags?tags=qa_a77a6693_tag_7c3e2aa2  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+
+(empty body)
+
+<- 200 OK  (2 ms)
+date: Fri, 11 Dec 2026 18:43:52 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+[
+  {
+    "id": 2436730983286020137,
+    "category": {
+      "id": 1948278576670111451,
+      "name": "down"
+    },
+    "name": "qa_a77a6693_joshua",
+    "photoUrls": [
+      "https://dummyimage.com/223x115"
+    ],
+    "tags": [
+      {
+        "id": 2632353694768467619,
+        "name": "qa_a77a6693_tag_7c3e2aa2"
+      }
+    ],
+    "status": "available"
+  }
+]

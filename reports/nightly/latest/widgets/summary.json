@@ -1,1 +1,1 @@
-{"reportName":"Petstore API tests: nightly","testRuns":[],"statistic":{"failed":0,"broken":0,"skipped":65,"passed":131,"unknown":0,"total":196},"time":{"start":1796923251998,"stop":1796923395533,"duration":143535,"minDuration":0,"maxDuration":25846,"sumDuration":138123}}
+{"reportName":"Petstore API tests: nightly","testRuns":[],"statistic":{"failed":0,"broken":0,"skipped":65,"passed":131,"unknown":0,"total":196},"time":{"start":1797014630095,"stop":1797014777623,"duration":147528,"minDuration":0,"maxDuration":26945,"sumDuration":142025}}

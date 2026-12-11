@@ -1,0 +1,23 @@
+DELETE http://localhost:8080/api/user/lorem%20%D9%84%D8%A7%20%D8%A8%D8%B3%D9%85%20%D8%A7%D9%84%D9%84%D9%87%20ipsum%20%E4%BD%A0%E5%A5%BD1234%E4%BD%A0%E5%A5%BD  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+
+(empty body)
+
+<- 200 OK  (1 ms)
+date: Fri, 11 Dec 2026 18:45:27 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "code": 200,
+  "type": "unknown",
+  "message": "lorem لا بسم الله ipsum 你好1234你好"
+}
