@@ -8,8 +8,8 @@ api_key: ***
 
 (empty body)
 
-<- 200 OK  (268 ms)
-date: Thu, 10 Dec 2026 17:20:44 GMT
+<- 200 OK  (265 ms)
+date: Fri, 11 Dec 2026 18:44:02 GMT
 content-type: application/json
 transfer-encoding: chunked
 connection: keep-alive
@@ -19,10 +19,17 @@ access-control-allow-headers: Content-Type, api_key, Authorization
 server: Jetty(9.2.9.v20150224)
 
 {
-  "sold": 41,
-  "string": 488,
-  "pending": 10,
-  "available": 297,
-  "invalid": 3,
-  "peric": 4
+  "sold": 155,
+  "AAA": 1,
+  "string": 472,
+  "NOT available": 1,
+  "sold ": 1,
+  "pending": 38,
+  "available": 276,
+  "un-available": 10,
+  "peric": 24,
+  "0": 1,
+  "null": 2,
+  "0.5": 1,
+  "true": 1
 }
