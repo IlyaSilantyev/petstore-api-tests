@@ -1,0 +1,55 @@
+PUT http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 274
+
+{
+  "id": 7973708462556909349,
+  "category": {
+    "id": 5566462935612734456,
+    "name": "qa_updated"
+  },
+  "name": "qa_75d342ff_renamed_21e236c9",
+  "photoUrls": [
+    "https://example.com/qa/updated.png"
+  ],
+  "tags": [
+    {
+      "id": 614147724570358322,
+      "name": "qa_75d342ff_c10fe862"
+    }
+  ],
+  "status": "pending"
+}
+
+<- 200 OK  (1 ms)
+date: Sat, 12 Dec 2026 17:24:31 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 7973708462556909349,
+  "category": {
+    "id": 5566462935612734456,
+    "name": "qa_updated"
+  },
+  "name": "qa_75d342ff_renamed_21e236c9",
+  "photoUrls": [
+    "https://example.com/qa/updated.png"
+  ],
+  "tags": [
+    {
+      "id": 614147724570358322,
+      "name": "qa_75d342ff_c10fe862"
+    }
+  ],
+  "status": "pending"
+}

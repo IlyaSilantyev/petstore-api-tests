@@ -1,0 +1,55 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 293
+
+{
+  "id": 3906497116750454406,
+  "category": {
+    "id": 128029383993911642,
+    "name": "plan"
+  },
+  "name": "qa_75d342ff_Ünï💡日本語",
+  "photoUrls": [
+    "https://dummyimage.com/647x327"
+  ],
+  "tags": [
+    {
+      "id": 6906894882481666591,
+      "name": "qa_75d342ff_8a74c2c1"
+    }
+  ],
+  "status": "available"
+}
+
+<- 200 OK  (2 ms)
+date: Sat, 12 Dec 2026 17:24:30 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 3906497116750454406,
+  "category": {
+    "id": 128029383993911642,
+    "name": "plan"
+  },
+  "name": "qa_75d342ff_Ünï💡日本語",
+  "photoUrls": [
+    "https://dummyimage.com/647x327"
+  ],
+  "tags": [
+    {
+      "id": 6906894882481666591,
+      "name": "qa_75d342ff_8a74c2c1"
+    }
+  ],
+  "status": "available"
+}

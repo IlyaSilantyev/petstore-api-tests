@@ -1,0 +1,23 @@
+DELETE http://localhost:8080/api/user/%C3%B8%F1%A9%9F%98%04%C3%93%19%C3%A6%C2%9F%18%F1%89%A5%9E%C3%86%C2%97%13U%C2%A3%EA%B7%BB%02%C2%89%C3%8F%C3%AE%C3%BBo%24%1D%C2%8A%E3%8F%9A_f%C3%A7%F0%BD%96%84%F2%8D%8C%81%F0%AC%B9%B6%C2%AC%E1%B6%8C%C2%B4%F3%B6%8B%8Bo  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+
+(empty body)
+
+<- 200 OK  (1 ms)
+date: Sat, 12 Dec 2026 17:26:07 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "code": 200,
+  "type": "unknown",
+  "message": "ø񩟘\u0004Ó\u0019æ\u0018񉥞Æ\u0013U£귻\u0002Ïîûo$\u001d㏚_fç𽖄򍌁𬹶¬ᶌ´󶋋o"
+}
