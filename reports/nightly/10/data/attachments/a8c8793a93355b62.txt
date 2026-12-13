@@ -1,0 +1,76 @@
+POST http://localhost:8080/api/user/createWithList  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 1137
+
+[
+  {
+    "id": 3323604060102543934,
+    "username": "qa_44fec51c_1d98a539",
+    "firstName": "Shirley",
+    "lastName": "Howard",
+    "email": "ichambers@example.net",
+    "password": "***",
+    "phone": "505-739-3475",
+    "userStatus": 0
+  },
+  {
+    "id": 1997442142715789612,
+    "username": "qa_44fec51c_f03a42aa",
+    "firstName": "Ray",
+    "lastName": "Smith",
+    "email": "jenniferfields@example.org",
+    "password": "***",
+    "phone": "370-247-5813x9673",
+    "userStatus": 0
+  },
+  {
+    "id": 7070693281917586118,
+    "username": "qa_44fec51c_5de559de",
+    "firstName": "Kenneth",
+    "lastName": "Meza",
+    "email": "douglashill@example.net",
+    "password": "***",
+    "phone": "212.893.1861",
+    "userStatus": 0
+  },
+  {
+    "id": 674894685048413609,
+    "username": "qa_44fec51c_473eb33b",
+    "firstName": "Vanessa",
+    "lastName": "Barnes",
+    "email": "cblack@example.net",
+    "password": "***",
+    "phone": "+1-410-493-1838x65308",
+    "userStatus": 0
+  },
+  {
+    "id": 1836286834100917546,
+    "username": "qa_44fec51c_7dbb4a82",
+    "firstName": "Scott",
+    "lastName": "Walker",
+    "email": "xgreen@example.com",
+    "password": "***",
+    "phone": "(491)693-0481x53904",
+    "userStatus": 0
+  }
+]
+
+<- 200 OK  (2 ms)
+date: Sun, 13 Dec 2026 16:43:58 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "code": 200,
+  "type": "unknown",
+  "message": "ok"
+}

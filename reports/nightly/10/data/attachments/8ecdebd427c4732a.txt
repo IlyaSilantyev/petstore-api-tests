@@ -1,0 +1,55 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 254
+
+{
+  "id": 8104383318262732556,
+  "category": {
+    "id": 1707308278916543870,
+    "name": "claim"
+  },
+  "name": "qa_44fec51c_sean",
+  "photoUrls": [
+    "https://picsum.photos/54/336"
+  ],
+  "tags": [
+    {
+      "id": 2948635413382197110,
+      "name": "qa_44fec51c_5af3ebd5"
+    }
+  ],
+  "status": "available"
+}
+
+<- 200 OK  (1 ms)
+date: Sun, 13 Dec 2026 16:43:58 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 8104383318262732556,
+  "category": {
+    "id": 1707308278916543870,
+    "name": "claim"
+  },
+  "name": "qa_44fec51c_sean",
+  "photoUrls": [
+    "https://picsum.photos/54/336"
+  ],
+  "tags": [
+    {
+      "id": 2948635413382197110,
+      "name": "qa_44fec51c_5af3ebd5"
+    }
+  ],
+  "status": "available"
+}

@@ -1,0 +1,37 @@
+GET http://localhost:8080/api/pet/3737083091481435691  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+api_key: ***
+
+(empty body)
+
+<- 200 OK  (1 ms)
+date: Sun, 13 Dec 2026 16:43:57 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 3737083091481435691,
+  "category": {
+    "id": 2913019432659486832,
+    "name": "technology"
+  },
+  "name": "qa_44fec51c_form_10e09f59",
+  "photoUrls": [
+    "https://dummyimage.com/601x723"
+  ],
+  "tags": [
+    {
+      "id": 5997955128023436756,
+      "name": "qa_44fec51c_25c25cce"
+    }
+  ],
+  "status": "available"
+}

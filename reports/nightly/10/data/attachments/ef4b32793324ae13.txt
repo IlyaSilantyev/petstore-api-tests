@@ -1,0 +1,55 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 264
+
+{
+  "id": 3980389138140547801,
+  "category": {
+    "id": 3586375116178185462,
+    "name": "newspaper"
+  },
+  "name": "qa_44fec51c_alexandria",
+  "photoUrls": [
+    "https://dummyimage.com/993x115"
+  ],
+  "tags": [
+    {
+      "id": 5137915545205966774,
+      "name": "qa_44fec51c_8e5c14a1"
+    }
+  ],
+  "status": "pending"
+}
+
+<- 200 OK  (1 ms)
+date: Sun, 13 Dec 2026 16:43:58 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 3980389138140547801,
+  "category": {
+    "id": 3586375116178185462,
+    "name": "newspaper"
+  },
+  "name": "qa_44fec51c_alexandria",
+  "photoUrls": [
+    "https://dummyimage.com/993x115"
+  ],
+  "tags": [
+    {
+      "id": 5137915545205966774,
+      "name": "qa_44fec51c_8e5c14a1"
+    }
+  ],
+  "status": "pending"
+}

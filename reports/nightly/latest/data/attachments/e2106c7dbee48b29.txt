@@ -1,0 +1,19 @@
+GET http://localhost:8080/api/user/qa_44fec51c_ffc04871  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/xml
+
+(empty body)
+
+<- 200 OK  (1 ms)
+date: Sun, 13 Dec 2026 16:43:57 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/xml
+content-length: 336
+server: Jetty(9.4.58.v20250814)
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><User><email>castromichael@example.net</email><firstName>Rachel</firstName><id>7859727794905204813</id><lastName>Griffin</lastName><password>***</password><phone>590-835-4919x15896</phone><userStatus>0</userStatus><username>qa_44fec51c_ffc04871</username></User>
