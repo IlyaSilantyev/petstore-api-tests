@@ -1,0 +1,40 @@
+PUT http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: text/plain
+content-length: 233
+
+{
+  "id": 8921123744160844500,
+  "category": {
+    "id": 7951125083615346877,
+    "name": "air"
+  },
+  "name": "qa_2e4a8c18_lawrence",
+  "photoUrls": [
+    "https://picsum.photos/808/37"
+  ],
+  "tags": [
+    {
+      "id": 6105652725378820544,
+      "name": "qa_2e4a8c18_6ad84fe6"
+    }
+  ]
+}
+
+<- 415 Unsupported Media Type  (1 ms)
+date: Mon, 14 Dec 2026 18:01:13 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "code": 415,
+  "type": "unknown"
+}
