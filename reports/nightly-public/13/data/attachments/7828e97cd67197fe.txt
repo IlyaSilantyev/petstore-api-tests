@@ -1,0 +1,7 @@
+NFR-01: Response time of the smoke suite: p95 under 800 ms locally (soft)
+verdict: not applicable
+NFR-01 not applicable: env 'public' (the threshold applies to local only); p95 240 ms
+env: public   run id: 2ad1ee5d
+samples: 1   p50: 240 ms   p95: 240 ms   max: 240 ms
+slowest:
+  GET /store/inventory -> 200 (240 ms)
