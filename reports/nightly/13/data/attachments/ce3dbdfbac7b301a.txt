@@ -1,0 +1,55 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 251
+
+{
+  "id": 1019745902265317997,
+  "category": {
+    "id": 3357506228305988173,
+    "name": "loss"
+  },
+  "name": "qa_f41be017_bryan",
+  "photoUrls": [
+    "https://dummyimage.com/989x287"
+  ],
+  "tags": [
+    {
+      "id": 6869102221321732025,
+      "name": "qa_f41be017_45e08d58"
+    }
+  ],
+  "status": "sold"
+}
+
+<- 200 OK  (2 ms)
+date: Wed, 16 Dec 2026 13:46:28 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 1019745902265317997,
+  "category": {
+    "id": 3357506228305988173,
+    "name": "loss"
+  },
+  "name": "qa_f41be017_bryan",
+  "photoUrls": [
+    "https://dummyimage.com/989x287"
+  ],
+  "tags": [
+    {
+      "id": 6869102221321732025,
+      "name": "qa_f41be017_45e08d58"
+    }
+  ],
+  "status": "sold"
+}

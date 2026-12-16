@@ -1,0 +1,55 @@
+PUT http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 261
+
+{
+  "id": 7058892845438767292,
+  "category": {
+    "id": 3031169548795486521,
+    "name": "scientist"
+  },
+  "name": "qa_f41be017_christian",
+  "photoUrls": [
+    "https://dummyimage.com/1003x666"
+  ],
+  "tags": [
+    {
+      "id": 2552729151185269159,
+      "name": "qa_f41be017_7c88093a"
+    }
+  ],
+  "status": "sold"
+}
+
+<- 200 OK  (2 ms)
+date: Wed, 16 Dec 2026 13:46:28 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 7058892845438767292,
+  "category": {
+    "id": 3031169548795486521,
+    "name": "scientist"
+  },
+  "name": "qa_f41be017_christian",
+  "photoUrls": [
+    "https://dummyimage.com/1003x666"
+  ],
+  "tags": [
+    {
+      "id": 2552729151185269159,
+      "name": "qa_f41be017_7c88093a"
+    }
+  ],
+  "status": "sold"
+}
