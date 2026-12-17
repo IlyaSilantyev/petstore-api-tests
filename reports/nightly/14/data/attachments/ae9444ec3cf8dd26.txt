@@ -1,0 +1,55 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 260
+
+{
+  "id": 3645552237986022449,
+  "category": {
+    "id": 2348004139129320712,
+    "name": "ground"
+  },
+  "name": "qa_dd3e23b8_clifford",
+  "photoUrls": [
+    "https://picsum.photos/356/900"
+  ],
+  "tags": [
+    {
+      "id": 7734135183443004769,
+      "name": "qa_dd3e23b8_7fcd2b2f"
+    }
+  ],
+  "status": "available"
+}
+
+<- 200 OK  (1 ms)
+date: Thu, 17 Dec 2026 08:55:14 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 3645552237986022449,
+  "category": {
+    "id": 2348004139129320712,
+    "name": "ground"
+  },
+  "name": "qa_dd3e23b8_clifford",
+  "photoUrls": [
+    "https://picsum.photos/356/900"
+  ],
+  "tags": [
+    {
+      "id": 7734135183443004769,
+      "name": "qa_dd3e23b8_7fcd2b2f"
+    }
+  ],
+  "status": "available"
+}
