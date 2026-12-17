@@ -1,1 +1,1 @@
-{"name":"Petstore API tests: nightly-public","stats":{"failed":0,"broken":0,"skipped":10,"passed":1,"unknown":0,"total":11},"status":"passed","duration":705,"createdAt":1797428773889,"plugin":"Allure2","meta":{"reportId":"3bb249a3-9676-4936-9d59-9176aad8d542","singleFile":false}}
+{"name":"Petstore API tests: nightly-public","stats":{"failed":0,"broken":0,"skipped":10,"passed":1,"unknown":0,"total":11},"status":"passed","duration":699,"createdAt":1797497708307,"plugin":"Allure2","meta":{"reportId":"147bbcd7-92f3-4a9d-b9be-cc657c5093f2","singleFile":false}}
