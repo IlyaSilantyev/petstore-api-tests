@@ -1,0 +1,31 @@
+GET https://petstore.swagger.io/v2/store/inventory  (attempt 1/3)
+host: petstore.swagger.io
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+api_key: ***
+
+(empty body)
+
+<- 200 OK  (125 ms)
+date: Mon, 21 Dec 2026 09:44:32 GMT
+content-type: application/json
+transfer-encoding: chunked
+connection: keep-alive
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+server: Jetty(9.4.58.v20250814)
+
+{
+  "sold": 271,
+  "string": 488,
+  "bark-bark": 1,
+  "pending": 51,
+  "available": 166,
+  "not available": 2,
+  "3000": 1,
+  "verfuegbar": 2,
+  "Pending": 1
+}
