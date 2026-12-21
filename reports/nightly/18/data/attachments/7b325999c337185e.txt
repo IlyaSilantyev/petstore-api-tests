@@ -1,0 +1,38 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/xml
+content-length: 319
+
+<Pet><id>3976329358273726070</id><category><id>5963076642148542238</id><name>as</name></category><name>qa_38208645_gregory</name><photoUrls><photoUrl>https://picsum.photos/384/842</photoUrl></photoUrls><tags><tag><id>8000370394674027462</id><name>qa_38208645_cc9ef9df</name></tag></tags><status>available</status></Pet>
+
+<- 200 OK  (3 ms)
+date: Mon, 21 Dec 2026 09:44:45 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 3976329358273726070,
+  "category": {
+    "id": 5963076642148542238,
+    "name": "as"
+  },
+  "name": "qa_38208645_gregory",
+  "photoUrls": [
+    "https://picsum.photos/384/842"
+  ],
+  "tags": [
+    {
+      "id": 8000370394674027462,
+      "name": "qa_38208645_cc9ef9df"
+    }
+  ],
+  "status": "available"
+}
