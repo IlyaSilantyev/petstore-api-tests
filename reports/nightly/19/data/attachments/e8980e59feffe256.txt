@@ -1,0 +1,20 @@
+GET http://localhost:8080/api/pet/4062911913359709991  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/xml
+api_key: ***
+
+(empty body)
+
+<- 200 OK  (13 ms)
+date: Tue, 22 Dec 2026 09:36:33 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/xml
+content-length: 374
+server: Jetty(9.4.58.v20250814)
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Pet><category><id>8073060792754657314</id><name>arm</name></category><id>4062911913359709991</id><name>qa_bec7d21b_marvin</name><photoUrls><photoUrl>https://picsum.photos/398/417</photoUrl></photoUrls><status>available</status><tags><tag><id>7524483581668426153</id><name>qa_bec7d21b_04fdd37f</name></tag></tags></Pet>
