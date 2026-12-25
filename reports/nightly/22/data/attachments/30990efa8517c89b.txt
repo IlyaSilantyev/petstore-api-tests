@@ -1,0 +1,30 @@
+POST http://localhost:8080/api/user  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/xml
+content-type: application/json
+content-length: 227
+
+{
+  "id": 4243595194181120550,
+  "username": "qa_f498b1d0_a26e0e63",
+  "firstName": "Matthew",
+  "lastName": "Winters",
+  "email": "penanicholas@example.com",
+  "password": "***",
+  "phone": "627-686-7342",
+  "userStatus": 0
+}
+
+<- 200 OK  (1 ms)
+date: Fri, 25 Dec 2026 09:33:42 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/xml
+content-length: 140
+server: Jetty(9.4.58.v20250814)
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><apiResponse><message>4243595194181120550</message><type>unknown</type></apiResponse>

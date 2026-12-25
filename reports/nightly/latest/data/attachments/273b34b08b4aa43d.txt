@@ -1,0 +1,40 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: text/plain
+content-length: 226
+
+{
+  "id": 8112655339840988239,
+  "category": {
+    "id": 5114306637202640228,
+    "name": "something"
+  },
+  "name": "qa_f498b1d0_7c8e5121",
+  "photoUrls": [
+    "https://dummyimage.com/661x291"
+  ],
+  "tags": [
+    {
+      "id": 8306689334266651538,
+      "name": "qa_f498b1d0_91ea7276"
+    }
+  ]
+}
+
+<- 415 Unsupported Media Type  (1 ms)
+date: Fri, 25 Dec 2026 09:33:42 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "code": 415,
+  "type": "unknown"
+}
