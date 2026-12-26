@@ -1,0 +1,25 @@
+POST http://localhost:8080/api/pet/5688517328683599390/uploadImage  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-length: 243
+content-type: multipart/form-data; boundary=054c8e8984270bcd78f134d79b9719e6
+
+(multipart/form-data body, 243 bytes)
+
+<- 200 OK  (1 ms)
+date: Sat, 26 Dec 2026 09:08:13 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "code": 200,
+  "type": "unknown",
+  "message": "additionalMetadata: null\nUploaded qa_pixel.png, 70 bytes"
+}
