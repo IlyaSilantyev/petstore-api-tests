@@ -1,0 +1,55 @@
+POST http://localhost:8080/api/pet  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+content-type: application/json
+content-length: 257
+
+{
+  "id": 7267913511790753433,
+  "category": {
+    "id": 3611313577882629817,
+    "name": "later"
+  },
+  "name": "qa_2244d772_susan",
+  "photoUrls": [
+    "https://picsum.photos/740/1016"
+  ],
+  "tags": [
+    {
+      "id": 6159924610779419626,
+      "name": "qa_2244d772_b95b860a"
+    }
+  ],
+  "status": "available"
+}
+
+<- 200 OK  (1 ms)
+date: Sat, 02 Jan 2027 09:38:23 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 7267913511790753433,
+  "category": {
+    "id": 3611313577882629817,
+    "name": "later"
+  },
+  "name": "qa_2244d772_susan",
+  "photoUrls": [
+    "https://picsum.photos/740/1016"
+  ],
+  "tags": [
+    {
+      "id": 6159924610779419626,
+      "name": "qa_2244d772_b95b860a"
+    }
+  ],
+  "status": "available"
+}

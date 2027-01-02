@@ -1,0 +1,20 @@
+GET http://localhost:8080/api/pet/575986744797554274  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/xml
+api_key: ***
+
+(empty body)
+
+<- 200 OK  (1 ms)
+date: Sat, 02 Jan 2027 09:38:24 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/xml
+content-length: 373
+server: Jetty(9.4.58.v20250814)
+
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Pet><category><id>496829876086048506</id><name>water</name></category><id>575986744797554274</id><name>qa_2244d772_nicole</name><photoUrls><photoUrl>https://dummyimage.com/87x160</photoUrl></photoUrls><status>available</status><tags><tag><id>661992321707207609</id><name>qa_2244d772_4f692c60</name></tag></tags></Pet>

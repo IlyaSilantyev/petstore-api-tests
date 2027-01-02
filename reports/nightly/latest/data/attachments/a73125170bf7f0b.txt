@@ -1,0 +1,45 @@
+GET http://localhost:8080/api/pet/809309969519742145  (attempt 1/3)
+host: localhost:8080
+accept-encoding: gzip, deflate
+connection: keep-alive
+user-agent: python-httpx/0.29.0
+accept: application/json
+api_key: ***
+
+(empty body)
+
+<- 200 OK  (1 ms)
+date: Sat, 02 Jan 2027 09:38:23 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, POST, DELETE, PUT
+access-control-allow-headers: Content-Type, api_key, Authorization
+content-type: application/json
+transfer-encoding: chunked
+server: Jetty(9.4.58.v20250814)
+
+{
+  "id": 809309969519742145,
+  "category": {
+    "id": 8632924636643656814,
+    "name": "bag"
+  },
+  "name": "qa_2244d772_jessica",
+  "photoUrls": [
+    "https://picsum.photos/604/876"
+  ],
+  "tags": [
+    {
+      "id": 8273170268208185875,
+      "name": "qa_2244d772_97fddb17"
+    },
+    {
+      "id": 2645353797968338762,
+      "name": "qa_2244d772_44415a7a"
+    },
+    {
+      "id": 4971959443667242959,
+      "name": "qa_2244d772_9e2daeae"
+    }
+  ],
+  "status": "pending"
+}
